@@ -1,4 +1,4 @@
-import { CalendarCheck, LogOut, RefreshCw, RotateCw, Route, Truck } from 'lucide-react'
+import { CalendarCheck, LogOut, RefreshCw, RotateCw, Route, Trash2, Truck } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { fmt, prettyDate, type Base, type Trip, type Vehicle } from './model'
 import PilotAccess from './PilotAccess'
@@ -12,8 +12,10 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
   bases: Base[]; vehicles: Vehicle[]; pilotKey: string; setPilotKey: (key: string) => void
 }) {
   const loadedKey = useRef('')
+  const tableHeading = useRef<HTMLHeadingElement>(null)
   const [requests, setRequests] = useState<PilotRequest[]>([])
   const [selected, setSelected] = useState<PilotRequest | null>(null)
+  const [deleting, setDeleting] = useState<PilotRequest[]>([])
   const [points, setPoints] = useState<Record<number, string>>({})
   const [vehicleId, setVehicleId] = useState('')
   const [plan, setPlan] = useState<PilotPlan & { input: PilotPlanInput; runIds: string[] }>()
@@ -35,7 +37,7 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
   const tripAvailable = tripIds.every((id) => picks.some((row) => row.id === id))
 
   useEffect(() => {
-    if (!key || busy || selected || confirmTrip) return
+    if (!key || busy || selected || confirmTrip || deleting.length) return
     const request = new AbortController()
     const timer = window.setInterval(async () => {
       if (document.hidden) return
@@ -47,7 +49,7 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
       }
     }, 12000)
     return () => { window.clearInterval(timer); request.abort() }
-  }, [key, busy, selected, confirmTrip])
+  }, [key, busy, selected, confirmTrip, deleting])
 
   function clearPlan() {
     setPlan(undefined)
@@ -172,6 +174,33 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
     void schedule(selected.id, String(form.get('date')), String(form.get('window')))
   }
 
+  function askToDelete(rows: PilotRequest[]) {
+    setDeleting(rows)
+    setError('')
+    setNotice('')
+  }
+
+  async function removeRequests() {
+    setBusy(true)
+    setError('')
+    try {
+      const { deleted } = await pilotApi<{ deleted: number[] }>(key, {
+        action: 'deleteRequests', ids: deleting.map((row) => row.id),
+      })
+      const ids = new Set(deleted)
+      setRequests((old) => old.filter((row) => !ids.has(row.id)))
+      setPoints((old) => Object.fromEntries(Object.entries(old).filter(([id]) => !ids.has(Number(id)))))
+      clearPlan()
+      setDeleting([])
+      setNotice(deleted.length === 1 ? `Заявка №${deleted[0]} удалена.` : `Удалено заявок: ${deleted.length}.`)
+      requestAnimationFrame(() => tableHeading.current?.focus({ preventScroll: true }))
+    } catch (cause) {
+      setError(pilotProblem(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return <>
     <PageHeading title="Кабинет пилота" description="Заявки турбаз из Telegram и согласование времени вывоза">
       <Link className="button secondary" page="pilot-carrier"><Truck size={16}/> Рейсы пилота</Link>
@@ -182,10 +211,16 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
         }}><LogOut size={16}/> Выйти</button>
       </>}
     </PageHeading>
-    {!selected && !confirmTrip && error && <p className="warning" role="alert">{error}</p>}
+    {!selected && !confirmTrip && !deleting.length && error && <p className="warning" role="alert">{error}</p>}
     {notice && <p className="pilot-notice" role="status">{notice}</p>}
     {!key ? <PilotAccess busy={busy} onSignIn={load}/> : <section className="panel">
-      <div className="panel-heading"><div><h2>Заявки из Telegram</h2><p>Отметьте заявки для общего рейса · время Казахстана</p></div></div>
+      <div className="panel-heading">
+        <div><h2 ref={tableHeading} tabIndex={-1}>Заявки из Telegram</h2><p>Время Казахстана</p></div>
+        {picks.length > 1 &&
+          <button className="button secondary" disabled={busy} onClick={() => askToDelete(picks)}>
+            <Trash2 size={16}/> Удалить выбранные ({picks.length})
+          </button>}
+      </div>
       {requests.length === 0 ? <Empty>{busy ? 'Загружаем заявки…' : 'Новые заявки появятся после отправки в Telegram.'}</Empty> :
         <div className="table-wrap pilot-requests"><table>
           <thead><tr><th>Рейс</th><th>Заявка</th><th>База</th><th>Объём</th><th>Запрошено</th><th>Согласовано</th><th>Уведомление</th><th>Действие</th></tr></thead>
@@ -200,12 +235,15 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
               {!row.runId && <div className="muted">Без рейса</div>}
             </> : 'Ожидает'}</td>
             <td>{row.scheduledDate ? row.notified ? 'Отправлено' : 'Ожидает отправки' : '—'}</td>
-            <td>{!row.scheduledDate
+            <td><div className="row-actions">{!row.scheduledDate
               ? <button className="text-link" disabled={busy} onClick={() => { setSelected(row); setError(''); setNotice('') }}><CalendarCheck size={15}/> Согласовать</button>
               : !row.notified && <button className="text-link" disabled={busy}
                 onClick={() => { if (row.scheduledDate && row.scheduledWindow) void schedule(row.id, row.scheduledDate, row.scheduledWindow) }}>
                 <RotateCw size={15}/> Повторить отправку
               </button>}
+              {!row.runId && <button className="icon-button danger" aria-label={`Удалить заявку №${row.id}`}
+                title={`Удалить заявку №${row.id}`} disabled={busy} onClick={() => askToDelete([row])}><Trash2 size={16}/></button>}
+            </div>
             </td>
           </tr>)}</tbody>
         </table></div>}
@@ -259,6 +297,18 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
           <button className="button primary" type="submit" disabled={busy}>{busy ? 'Отправляем…' : 'Согласовать и уведомить всех'}</button>
         </div>
       </form>
+    </Dialog>}
+    {deleting.length > 0 && <Dialog title={deleting.length === 1 ? `Удалить заявку №${deleting[0].id}?` : 'Удалить выбранные заявки?'}
+      close={() => { if (!busy) setDeleting([]) }}>
+      <p>{deleting.length === 1 ? deleting[0].baseName : deleting.map((row) => `№${row.id}`).join(', ')}</p>
+      <p className="muted">Заявки исчезнут из кабинета. Уже отправленные сообщения останутся в Telegram.</p>
+      {error && <p className="warning" role="alert">{error}</p>}
+      <div className="form-actions">
+        <button className="button secondary" disabled={busy} onClick={() => setDeleting([])}>Отмена</button>
+        <button className="button danger-button" disabled={busy} onClick={removeRequests}>
+          {busy ? 'Удаляем…' : deleting.length === 1 ? 'Удалить заявку' : 'Удалить заявки'}
+        </button>
+      </div>
     </Dialog>}
   </>
 }

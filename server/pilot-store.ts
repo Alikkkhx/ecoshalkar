@@ -31,20 +31,20 @@ export function pilotStore(query: Query) {
 
   async function list() {
     return await query(`
-      SELECT ${fields} FROM ecoshalkar.pilot_request ORDER BY id DESC LIMIT 100
+      SELECT ${fields} FROM ecoshalkar.pilot_request WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 100
     `) as unknown as PilotRequest[]
   }
 
   async function get(id: number) {
     const [row] = await query(`
-      SELECT ${fields} FROM ecoshalkar.pilot_request WHERE id = $1
+      SELECT ${fields} FROM ecoshalkar.pilot_request WHERE id = $1 AND deleted_at IS NULL
     `, [id])
     return row as PilotRequest | undefined
   }
 
   async function getRequests(ids: number[]) {
     return await query(`
-      SELECT ${fields} FROM ecoshalkar.pilot_request WHERE id = ANY($1::int[])
+      SELECT ${fields} FROM ecoshalkar.pilot_request WHERE id = ANY($1::int[]) AND deleted_at IS NULL
     `, [ids]) as unknown as PilotRequest[]
   }
 
@@ -66,7 +66,7 @@ export function pilotStore(query: Query) {
   async function listUnassigned() {
     return await query(`
       SELECT ${fields} FROM ecoshalkar.pilot_request
-      WHERE scheduled_date IS NOT NULL AND pilot_run_id IS NULL
+      WHERE scheduled_date IS NOT NULL AND pilot_run_id IS NULL AND deleted_at IS NULL
       ORDER BY scheduled_date DESC, id DESC LIMIT 100
     `) as unknown as PilotRequest[]
   }
@@ -97,12 +97,27 @@ export function pilotStore(query: Query) {
     return row?.status as 'Запланирована' | 'Выполнена' | undefined
   }
 
+  async function deleteRequests(ids: number[]) {
+    return (await query(`
+      WITH eligible AS MATERIALIZED (
+        SELECT id FROM ecoshalkar.pilot_request
+        WHERE id = ANY($1::int[]) AND pilot_run_id IS NULL
+          AND (notice_claim_until IS NULL OR notice_claim_until <= now())
+        ORDER BY id FOR UPDATE
+      )
+      UPDATE ecoshalkar.pilot_request SET deleted_at = COALESCE(deleted_at, now())
+      WHERE id IN (SELECT id FROM eligible)
+        AND (SELECT count(*) FROM eligible) = cardinality($1::int[])
+      RETURNING id
+    `, [ids])).map((row) => Number(row.id))
+  }
+
   async function saveRun(id: string, ids: number[], trip: PilotRun['trip'], vehicle: PilotRun['vehicle']) {
     return await query(`
       WITH eligible AS MATERIALIZED (
         SELECT id FROM ecoshalkar.pilot_request
         WHERE id = ANY($1::int[]) AND COALESCE(scheduled_date, requested_date) = $2
-          AND COALESCE(scheduled_window, requested_window) = $3 AND pilot_run_id IS NULL
+          AND COALESCE(scheduled_window, requested_window) = $3 AND pilot_run_id IS NULL AND deleted_at IS NULL
         ORDER BY id FOR UPDATE
       ), created AS (
         INSERT INTO ecoshalkar.pilot_run (id, pickup_date, trip, vehicle)
@@ -121,7 +136,7 @@ export function pilotStore(query: Query) {
     const [row] = await query(`
       UPDATE ecoshalkar.pilot_request
       SET scheduled_date = $2, scheduled_window = $3
-      WHERE id = $1 AND (scheduled_date IS NULL OR (scheduled_date = $2 AND scheduled_window = $3))
+      WHERE id = $1 AND deleted_at IS NULL AND (scheduled_date IS NULL OR (scheduled_date = $2 AND scheduled_window = $3))
       RETURNING ${fields}
     `, [id, date, window])
     return row as PilotRequest | undefined
@@ -131,7 +146,7 @@ export function pilotStore(query: Query) {
     return await query(`
       WITH eligible AS MATERIALIZED (
         SELECT id FROM ecoshalkar.pilot_request
-        WHERE id = ANY($1::int[]) AND requested_date = $2 AND requested_window = $3
+        WHERE id = ANY($1::int[]) AND requested_date = $2 AND requested_window = $3 AND deleted_at IS NULL
           AND (scheduled_date IS NULL OR (scheduled_date = $2 AND scheduled_window = $3))
         ORDER BY id FOR UPDATE
       )
@@ -147,7 +162,7 @@ export function pilotStore(query: Query) {
     const [row] = await query(`
       UPDATE ecoshalkar.pilot_request
       SET notice_claim = $2, notice_claim_until = now() + interval '2 minutes'
-      WHERE id = $1 AND scheduled_date IS NOT NULL AND notice_sent_at IS NULL
+      WHERE id = $1 AND scheduled_date IS NOT NULL AND notice_sent_at IS NULL AND deleted_at IS NULL
         AND (notice_claim IS NULL OR notice_claim_until < now())
       RETURNING telegram_chat_id::text AS chat
     `, [id, claim])
@@ -163,7 +178,7 @@ export function pilotStore(query: Query) {
     `, [id, claim, delivered])
   }
 
-  return { register, list, get, getRequests, getRun, listRuns, listUnassigned, progressRun, deleteRun, saveRun, schedule, scheduleTrip, claimNotice, finishNotice }
+  return { register, list, get, getRequests, getRun, listRuns, listUnassigned, progressRun, deleteRun, deleteRequests, saveRun, schedule, scheduleTrip, claimNotice, finishNotice }
 }
 
 export type PilotStore = ReturnType<typeof pilotStore>

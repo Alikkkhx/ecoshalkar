@@ -36,6 +36,11 @@ function matchesRun(run: PilotRun, input: PilotPlanInput) {
       stop.name === point.name && stop.x === point.x && stop.y === point.y && stop.requestIds.includes(String(id))))
 }
 
+function validRequestIds(ids: unknown): ids is number[] {
+  return Array.isArray(ids) && ids.length > 0 && ids.length <= 100 &&
+    ids.every(validPilotId) && new Set(ids).size === ids.length
+}
+
 async function planOrPublish(store: PilotStore, bot: string, body: Record<string, unknown>) {
   const input = readPilotPlan(body.input)
   if (!input) return json({ error: 'Проверьте заявки, точки на схеме и автомобиль.' }, 400)
@@ -101,6 +106,12 @@ export default {
 
       const body = objectBody(await request.json().catch(() => null))
       if (body.action === 'plan' || body.action === 'publishRun') return await planOrPublish(store, bot, body)
+      if (body.action === 'deleteRequests') {
+        if (!validRequestIds(body.ids)) return json({ error: 'Проверьте выбранные заявки.' }, 400)
+        const deleted = await store.deleteRequests(body.ids)
+        return deleted.length === body.ids.length ? json({ deleted }) :
+          json({ error: 'Удаление доступно для заявок без рейса. Дождитесь окончания отправки уведомлений и обновите список.' }, 409)
+      }
       if (body.action === 'deleteRun') {
         if (!validRunId(body.runId)) return json({ error: 'Проверьте идентификатор рейса.' }, 400)
         const status = await store.deleteRun(body.runId)
@@ -120,8 +131,7 @@ export default {
         return json({ error: 'Проверьте заявку, дату и интервал.' }, 400)
       }
       if (ids !== undefined) {
-        if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100 ||
-            !ids.every(validPilotId) || new Set(ids).size !== ids.length || !validPickupDate(date)) {
+        if (!validRequestIds(ids) || !validPickupDate(date)) {
           return json({ error: 'Проверьте выбранные заявки и дату рейса.' }, 400)
         }
         const scheduled = await store.scheduleTrip(ids, date, slot)

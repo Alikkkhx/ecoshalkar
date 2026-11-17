@@ -16,6 +16,7 @@ const schema = [
     created_at timestamptz NOT NULL DEFAULT now(),
     CHECK ((scheduled_date IS NULL) = (scheduled_window IS NULL))
   )`,
+  `ALTER TABLE ecoshalkar.pilot_request ADD COLUMN IF NOT EXISTS deleted_at timestamptz`,
 ]
 
 export const runSchema = [

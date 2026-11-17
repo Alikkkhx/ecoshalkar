@@ -25,7 +25,9 @@ export function ensurePilotRuns() {
     const sql = neon(process.env.DATABASE_URL!)
     const [version] = await sql`
       SELECT EXISTS (SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'ecoshalkar' AND table_name = 'pilot_run' AND column_name = 'deleted_at') AS ready
+        WHERE table_schema = 'ecoshalkar' AND table_name = 'pilot_run' AND column_name = 'deleted_at')
+      AND EXISTS (SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'ecoshalkar' AND table_name = 'pilot_request' AND column_name = 'deleted_at') AS ready
     `
     if (!version.ready) await migratePilot()
   })().catch((error) => {
