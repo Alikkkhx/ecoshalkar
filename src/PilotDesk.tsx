@@ -1,27 +1,12 @@
-import { CalendarCheck, LogOut, RefreshCw, RotateCw, Route } from 'lucide-react'
+import { CalendarCheck, LogOut, RefreshCw, RotateCw, Route, Truck } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { fmt, prettyDate, type Base, type Request, type Trip, type Vehicle } from './model'
-import { optimize } from './optimizer'
+import { fmt, prettyDate, type Base, type Trip, type Vehicle } from './model'
+import PilotAccess from './PilotAccess'
 import PilotTrip from './PilotTrip'
-import { pilotToday, pilotWindows, type PilotRequest } from './pilot-request'
+import { pilotApi, pilotProblem } from './pilot-api'
+import { pilotToday, pilotWindows, type PilotPlan, type PilotPlanInput, type PilotRequest, type PilotRun } from './pilot-request'
+import { Link } from './routes'
 import { Dialog, Empty, PageHeading } from './ui'
-
-type Approval = { date: string; window: string } & ({ id: number } | { ids: number[] })
-type Plan = { trips: Trip[]; vehicle: Vehicle }
-
-async function pilotApi<T>(key: string, payload?: Approval, signal?: AbortSignal): Promise<T> {
-  const response = await fetch('/api/pilot', {
-    method: payload ? 'POST' : 'GET',
-    headers: { Authorization: 'Bearer ' + key, ...(payload && { 'Content-Type': 'application/json' }) },
-    body: payload ? JSON.stringify(payload) : undefined,
-    signal,
-  })
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(body.error || 'Не удалось связаться с кабинетом пилота.')
-  return body
-}
-
-const problem = (error: unknown) => error instanceof Error ? error.message : 'Не удалось обработать заявку.'
 
 export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles: Vehicle[] }) {
   const [key, setKey] = useState('')
@@ -29,7 +14,7 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
   const [selected, setSelected] = useState<PilotRequest | null>(null)
   const [points, setPoints] = useState<Record<number, string>>({})
   const [vehicleId, setVehicleId] = useState('')
-  const [plan, setPlan] = useState<Plan>()
+  const [plan, setPlan] = useState<PilotPlan & { input: PilotPlanInput; runIds: string[] }>()
   const [tripIndex, setTripIndex] = useState(0)
   const [confirmTrip, setConfirmTrip] = useState<Trip>()
   const [completed, setCompleted] = useState<number[]>([])
@@ -82,22 +67,29 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
     clearPlan()
   }
 
-  function calculate(event: FormEvent<HTMLFormElement>) {
+  async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!vehicle || !picks.length) return
     clearPlan()
-    if (!picks.every((row) => activeBases.some((base) => base.id === points[row.id]))) {
+    const assignments = picks.flatMap((row) => {
+      const point = activeBases.find((base) => base.id === points[row.id])
+      if (!point) return []
+      const { id, name, x, y } = point
+      return [{ id: row.id, point: { id, name, x, y } }]
+    })
+    if (assignments.length !== picks.length) {
       setPlanError('Укажите точку на схеме для каждой выбранной заявки.')
       return
     }
-    const input = picks.map((row): Request => ({
-      id: String(row.id), code: row.id, baseId: points[row.id], volume: row.volume, date: row.requestedDate,
-      window: row.requestedWindow, created: '', note: '', status: 'Новая',
-    }))
+    const input = { assignments, vehicle }
+    setBusy(true)
     try {
-      setPlan({ trips: optimize(input, activeBases, vehicle.capacity, vehicle.rate).trips, vehicle })
+      const result = await pilotApi<PilotPlan>(key, { action: 'plan', input })
+      setPlan({ ...result, input, runIds: result.trips.map(() => crypto.randomUUID()) })
     } catch (cause) {
-      setPlanError(problem(cause).replace('Заявка ЭШ-', 'Заявка №'))
+      setPlanError(pilotProblem(cause))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -110,7 +102,7 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
       setRequests(body.requests)
       setKey(credential)
     } catch (cause) {
-      setError(problem(cause))
+      setError(pilotProblem(cause))
     } finally {
       setBusy(false)
     }
@@ -128,7 +120,7 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
         ? `Дата согласована. Уведомление по заявке №${id} отправлено.`
         : `Дата согласована. Уведомление по заявке №${id} пока не отправлено. Можно повторить отправку.`)
     } catch (cause) {
-      setError(problem(cause))
+      setError(pilotProblem(cause))
     } finally {
       setBusy(false)
     }
@@ -136,14 +128,15 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
 
   async function approveTrip(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!confirmTrip) return
-    const ids = confirmTrip.stops.flatMap((stop) => stop.requestIds.map(Number))
+    if (!confirmTrip || !plan) return
+    const ids = new Set(confirmTrip.stops.flatMap((stop) => stop.requestIds.map(Number)))
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      const { requests: updated } = await pilotApi<{ requests: PilotRequest[] }>(key, {
-        ids, date: confirmTrip.date, window: confirmTrip.window,
+      const { requests: updated } = await pilotApi<{ requests: PilotRequest[]; run: PilotRun }>(key, {
+        action: 'publishRun', runId: plan.runIds[tripIndex],
+        input: { ...plan.input, assignments: plan.input.assignments.filter(({ id }) => ids.has(id)) },
       })
       const byId = new Map(updated.map((row) => [row.id, row]))
       setRequests((old) => old.map((row) => byId.get(row.id) ?? row))
@@ -151,18 +144,13 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
       setConfirmTrip(undefined)
       const sent = updated.filter((row) => row.notified).length
       setNotice(sent === updated.length
-        ? `Рейс согласован. Уведомления отправлены по всем заявкам (${sent}).`
-        : `Рейс согласован. Отправлено уведомлений: ${sent} из ${updated.length}. Остальные можно отправить повторно в списке заявок.`)
+        ? `Рейс передан перевозчику. Уведомления отправлены по всем заявкам (${sent}).`
+        : `Рейс передан перевозчику. Отправлено уведомлений: ${sent} из ${updated.length}. Остальные можно отправить повторно в списке заявок.`)
     } catch (cause) {
-      setError(problem(cause))
+      setError(pilotProblem(cause))
     } finally {
       setBusy(false)
     }
-  }
-
-  function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    void load(String(new FormData(event.currentTarget).get('key') ?? '').trim())
   }
 
   function confirm(event: FormEvent<HTMLFormElement>) {
@@ -174,6 +162,7 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
 
   return <>
     <PageHeading title="Кабинет пилота" description="Заявки турбаз из Telegram и согласование времени вывоза">
+      <Link className="button secondary" page="pilot-carrier"><Truck size={16}/> Рейсы пилота</Link>
       {key && <>
         <button className="button secondary" disabled={busy} onClick={() => load(key)}><RefreshCw size={16}/> Обновить</button>
         <button className="button secondary" disabled={busy} onClick={() => {
@@ -183,13 +172,7 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
     </PageHeading>
     {!selected && !confirmTrip && error && <p className="warning" role="alert">{error}</p>}
     {notice && <p className="pilot-notice" role="status">{notice}</p>}
-    {!key ? <section className="panel pilot-access">
-      <div className="panel-heading"><div><h2>Доступ перевозчика</h2><p>Введите ключ, который выдал координатор пилота.</p></div></div>
-      <form className="form-grid" onSubmit={signIn}>
-        <label className="span-2">Ключ доступа<input type="password" name="key" required autoComplete="off" maxLength={300}/></label>
-        <div className="form-actions span-2"><button type="submit" className="button primary" disabled={busy}>{busy ? 'Проверяем…' : 'Войти'}</button></div>
-      </form>
-    </section> : <section className="panel">
+    {!key ? <PilotAccess busy={busy} onSignIn={load}/> : <section className="panel">
       <div className="panel-heading"><div><h2>Заявки из Telegram</h2><p>Отметьте заявки для общего рейса · время Казахстана</p></div></div>
       {requests.length === 0 ? <Empty>{busy ? 'Загружаем заявки…' : 'Новые заявки появятся после отправки в Telegram.'}</Empty> :
         <div className="table-wrap pilot-requests"><table>
@@ -232,11 +215,11 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
         </select></label>
         {planError && <p className="warning span-2" role="alert">{planError}</p>}
         <div className="form-actions span-2"><button className="button primary" type="submit" disabled={busy || !vehicle}>
-          <Route size={16}/> Рассчитать рейс
+          <Route size={16}/> {busy ? 'Обрабатываем…' : 'Рассчитать рейс'}
         </button></div>
       </form>
     </section>}
-    {key && plan && trip && <PilotTrip trip={trip} vehicle={plan.vehicle} bases={activeBases} count={plan.trips.length}
+    {key && plan && trip && <PilotTrip trip={trip} vehicle={plan.vehicle} count={plan.trips.length}
       index={tripIndex} completed={tripCompleted} available={tripAvailable} busy={busy} onSelect={setTripIndex}
       onApprove={() => { setError(''); setNotice(''); setConfirmTrip(trip) }}/>}
     {selected && <Dialog title={`Согласовать вывоз №${selected.id}`} close={() => { if (!busy) setSelected(null) }}>
@@ -253,7 +236,7 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
     </Dialog>}
     {confirmTrip && <Dialog title="Согласовать рейс" close={() => { if (!busy) setConfirmTrip(undefined) }}>
       <p>Вывоз {prettyDate(confirmTrip.date)} · {confirmTrip.window} · {fmt(confirmTrip.volume)} м³</p>
-      <p className="muted">Бот отправит дату и интервал по всем заявкам этого рейса.</p>
+      <p className="muted">Рейс появится у перевозчика. Бот отправит дату и интервал по всем заявкам рейса.</p>
       <form className="form-grid pilot-schedule" onSubmit={approveTrip}>
         {error && <p className="warning span-2" role="alert">{error}</p>}
         <div className="form-actions span-2">

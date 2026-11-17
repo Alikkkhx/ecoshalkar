@@ -1,7 +1,10 @@
-import { depot, type Base, type Point, type Request, type Stop, type Trip } from './model'
+import { depot, type Base, type Point, type Request, type Stop, type Trip } from './model.js'
+
+type PlanningBase = Pick<Base, 'id' | 'name' | 'x' | 'y'>
+type PlanningRequest = Pick<Request, 'id' | 'code' | 'baseId' | 'volume' | 'date' | 'window'>
 
 // Synthetic Euclidean distance matrix expressed in km. The scheme is not a road network.
-export function buildMatrix(bases: Base[]) {
+export function buildMatrix(bases: PlanningBase[]) {
   const points = [depot, ...bases]
   const matrix = new Map<string, Map<string, number>>()
   for (const a of points) {
@@ -21,7 +24,7 @@ function distance(a: Point, b: Point) {
 }
 
 type Distance = ReturnType<typeof buildMatrix>
-type Pickup = { request: Request; base: Base }
+type Pickup = { request: PlanningRequest; base: PlanningBase }
 export const cost = (km: number, rate: number) => km * rate
 export const volumeUnits = (volume: number) => Math.round(volume * 10)
 const volumeFits = (volume: number, capacity: number) => volumeUnits(volume) <= volumeUnits(capacity)
@@ -90,7 +93,7 @@ function planSlot(pickups: Pickup[], capacity: number, km: Distance) {
   return trips
 }
 
-export function optimize(requests: Request[], bases: Base[], capacity: number, rate: number) {
+export function optimize(requests: PlanningRequest[], bases: PlanningBase[], capacity: number, rate: number) {
   if (!Number.isFinite(capacity) || capacity < 0.1 || !Number.isFinite(rate) || rate < 0) {
     throw new Error('Проверьте вместимость автомобиля и тариф.')
   }

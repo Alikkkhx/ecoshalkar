@@ -5,7 +5,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/:page(dashboard|requests|bases|logistics|calculator|carrier|pilot|about|landing|jury)", "destination": "/index.html" }
+    { "source": "/:page(dashboard|requests|bases|logistics|calculator|carrier|pilot|pilot-carrier|about|landing|jury)", "destination": "/index.html" }
   ],
   "headers": [
     {

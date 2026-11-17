@@ -1,12 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { pickupWindow, validPickupDate, type PilotRequest } from '../src/pilot-request.js'
+import { pickupWindow, validPickupDate, type PilotPlanInput, type PilotRequest, type PilotRun } from '../src/pilot-request.js'
 import { sendPickupNotice } from '../server/pilot-bot.js'
-import { json, objectBody, runtimeStore, sameSecret } from '../server/pilot-runtime.js'
+import { planPilotRequests, readPilotPlan, validPilotId, validRunId } from '../server/pilot-plan.js'
+import { ensurePilotRuns, json, objectBody, runtimeStore, sameSecret } from '../server/pilot-runtime.js'
 import type { PilotStore } from '../server/pilot-store.js'
-
-function validId(id: unknown): id is number {
-  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 && id <= 2147483647
-}
 
 async function notify(store: PilotStore, bot: string, request: PilotRequest) {
   if (request.notified) return request
@@ -21,6 +18,60 @@ async function notify(store: PilotStore, bot: string, request: PilotRequest) {
   }
   await store.finishNotice(request.id, claim, true)
   return { ...request, notified: true }
+}
+
+async function notifyRequests(store: PilotStore, bot: string, scheduled: PilotRequest[]) {
+  const requests: PilotRequest[] = []
+  for (let i = 0; i < scheduled.length; i += 5) {
+    requests.push(...await Promise.all(scheduled.slice(i, i + 5).map((row) => notify(store, bot, row))))
+  }
+  return requests
+}
+
+function matchesRun(run: PilotRun, input: PilotPlanInput) {
+  const { id, name, capacity, rate } = input.vehicle
+  if (run.vehicle.id !== id || run.vehicle.name !== name || run.vehicle.capacity !== capacity || run.vehicle.rate !== rate) return false
+  return run.trip.stops.reduce((count, stop) => count + stop.requestIds.length, 0) === input.assignments.length &&
+    input.assignments.every(({ id, point }) => run.trip.stops.some((stop) => stop.id === point.id &&
+      stop.name === point.name && stop.x === point.x && stop.y === point.y && stop.requestIds.includes(String(id))))
+}
+
+async function planOrPublish(store: PilotStore, bot: string, body: Record<string, unknown>) {
+  const input = readPilotPlan(body.input)
+  if (!input) return json({ error: 'Проверьте заявки, точки на схеме и автомобиль.' }, 400)
+  const ids = input.assignments.map(({ id }) => id)
+  const rows = await store.getRequests(ids)
+  const changed = () => json({ error: 'Состав рейса изменился. Обновите список и пересчитайте маршрут.' }, 409)
+  if (body.action === 'plan') {
+    if (rows.length !== ids.length || rows.some((row) => row.scheduledDate)) return changed()
+    try {
+      return json(planPilotRequests(input, rows))
+    } catch (error) {
+      const message = error instanceof Error ? error.message.replace('Заявка ЭШ-', 'Заявка №') : 'Проверьте параметры рейса.'
+      return json({ error: message }, 400)
+    }
+  }
+  const { runId } = body
+  if (!validRunId(runId)) return json({ error: 'Проверьте идентификатор рейса.' }, 400)
+  await ensurePilotRuns()
+  let run = await store.getRun(runId)
+  let scheduled: PilotRequest[] = []
+  if (!run) {
+    if (rows.length !== ids.length || rows.some((row) => row.scheduledDate)) return changed()
+    let plan
+    try {
+      plan = planPilotRequests(input, rows)
+    } catch {
+      return json({ error: 'Пересчитайте рейс по доступным заявкам.' }, 400)
+    }
+    if (plan.trips.length !== 1) return json({ error: 'Согласуйте каждый рассчитанный рейс отдельно.' }, 400)
+    scheduled = await store.saveRun(runId, ids, plan.trips[0], plan.vehicle)
+    run = await store.getRun(runId)
+  }
+  if (!run || !matchesRun(run, input)) return changed()
+  if (!scheduled.length) scheduled = await store.getRequests(ids)
+  if (scheduled.length !== ids.length) return changed()
+  return json({ run, requests: await notifyRequests(store, bot, scheduled) })
 }
 
 export default {
@@ -40,29 +91,42 @@ export default {
     try {
       const store = runtimeStore()
       if (!store) return json({ error: 'Хранилище недоступно.' }, 503)
-      if (request.method === 'GET') return json({ requests: await store.list() })
+      if (request.method === 'GET') {
+        if (new URL(request.url).searchParams.get('view') === 'runs') {
+          await ensurePilotRuns()
+          return json({ runs: await store.listRuns() })
+        }
+        return json({ requests: await store.list() })
+      }
 
-      const { id, ids, date, window } = objectBody(await request.json().catch(() => null))
+      const body = objectBody(await request.json().catch(() => null))
+      if (body.action === 'plan' || body.action === 'publishRun') return await planOrPublish(store, bot, body)
+      if (body.action === 'progressRun') {
+        const { runId, status } = body
+        if (!validRunId(runId) || (status !== 'В процессе' && status !== 'Выполнена')) {
+          return json({ error: 'Проверьте рейс и статус.' }, 400)
+        }
+        await ensurePilotRuns()
+        const run = await store.progressRun(runId, status)
+        return run ? json({ run }) : json({ error: 'Статус изменился. Обновите список рейсов.' }, 409)
+      }
+      const { id, ids, date, window } = body
       const slot = typeof window === 'string' ? pickupWindow(window) : undefined
       if (typeof date !== 'string' || !slot) {
         return json({ error: 'Проверьте заявку, дату и интервал.' }, 400)
       }
       if (ids !== undefined) {
         if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100 ||
-            !ids.every(validId) || new Set(ids).size !== ids.length || !validPickupDate(date)) {
+            !ids.every(validPilotId) || new Set(ids).size !== ids.length || !validPickupDate(date)) {
           return json({ error: 'Проверьте выбранные заявки и дату рейса.' }, 400)
         }
         const scheduled = await store.scheduleTrip(ids, date, slot)
         if (scheduled.length !== ids.length) {
           return json({ error: 'Состав рейса изменился. Обновите список и пересчитайте маршрут.' }, 409)
         }
-        const requests: PilotRequest[] = []
-        for (let i = 0; i < scheduled.length; i += 5) {
-          requests.push(...await Promise.all(scheduled.slice(i, i + 5).map((row) => notify(store, bot, row))))
-        }
-        return json({ requests })
+        return json({ requests: await notifyRequests(store, bot, scheduled) })
       }
-      if (!validId(id)) return json({ error: 'Проверьте номер заявки.' }, 400)
+      if (!validPilotId(id)) return json({ error: 'Проверьте номер заявки.' }, 400)
       // An existing schedule can be re-notified after its date has passed. A new one must be current.
       const existing = await store.get(id)
       if (!existing) return json({ error: 'Заявка не найдена.' }, 404)

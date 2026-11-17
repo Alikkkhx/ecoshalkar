@@ -50,6 +50,7 @@ export default function Carrier({ data, change, notice }: {
 
   return <>
     <PageHeading title="Для перевозчиков" description="Автопарк, доступные заявки и выполнение рейсов">
+      <Link className="button secondary" page="pilot-carrier">Рейсы пилота</Link>
       <Link className="button primary" page="logistics">Спланировать рейс <ArrowRight size={17}/></Link>
     </PageHeading>
     <section className="panel">

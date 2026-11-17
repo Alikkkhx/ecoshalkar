@@ -1,18 +1,38 @@
 import { CalendarCheck } from 'lucide-react'
-import { depot, fmt, money, prettyDate, type Base, type Trip, type Vehicle } from './model'
+import { depot, fmt, money, prettyDate, type Trip, type Vehicle } from './model'
 import { tripShares } from './pilot'
 import RouteMap from './RouteMap'
 
-export default function PilotTrip({ trip, vehicle, bases, count, index, completed, available, busy, onSelect, onApprove }: {
-  trip: Trip; vehicle: Vehicle; bases: Base[]; count: number; index: number
+export function PilotTripDetails({ trip, vehicle }: { trip: Trip; vehicle: Vehicle }) {
+  const shares = tripShares(trip, vehicle.rate)
+  return <div className="pilot-route-grid">
+    <RouteMap bases={[]} trip={trip} compact/>
+    <div>
+      <h3>{fmt(trip.km)} км · {money(shares.reduce((sum, share) => sum + share.amount, 0))}</h3>
+      <p className="muted">Порядок остановок и доли затрат</p>
+      <ol className="stop-list">
+        <li className="endpoint">{depot.name} · старт</li>
+        {shares.map(({ stop, amount }, i) => <li key={stop.id}>
+          <i>{i + 1}</i><strong>{stop.name}</strong><small>{fmt(stop.volume)} м³ · {money(amount)}</small>
+        </li>)}
+        <li className="endpoint">{depot.name} · возврат</li>
+      </ol>
+    </div>
+  </div>
+}
+
+export const pilotTripSummary = (trip: Trip, vehicle: Vehicle) =>
+  `${prettyDate(trip.date)} · ${trip.window} · ${vehicle.name} · ${fmt(trip.volume)} из ${fmt(vehicle.capacity)} м³`
+
+export default function PilotTrip({ trip, vehicle, count, index, completed, available, busy, onSelect, onApprove }: {
+  trip: Trip; vehicle: Vehicle; count: number; index: number
   completed: boolean; available: boolean; busy: boolean
   onSelect: (index: number) => void; onApprove: () => void
 }) {
-  const shares = tripShares(trip, vehicle.rate)
   return <section className="panel pilot-planner" aria-labelledby="pilot-trip-heading">
     <div className="panel-heading">
       <div><h2 id="pilot-trip-heading">Предложенный рейс</h2>
-        <p>{prettyDate(trip.date)} · {trip.window} · {vehicle.name} · {fmt(trip.volume)} из {fmt(vehicle.capacity)} м³</p>
+        <p>{pilotTripSummary(trip, vehicle)}</p>
       </div>
     </div>
     <div className="pilot-route-content">
@@ -22,22 +42,9 @@ export default function PilotTrip({ trip, vehicle, bases, count, index, complete
         </div>
         <p className="muted">Проверьте, можно ли выполнить все рейсы в запрошенных интервалах.</p>
       </>}
-      <div className="pilot-route-grid">
-        <RouteMap bases={bases} trip={trip} compact/>
-        <div>
-          <h3>{fmt(trip.km)} км · {money(shares.reduce((sum, share) => sum + share.amount, 0))}</h3>
-          <p className="muted">Порядок остановок и доли затрат</p>
-          <ol className="stop-list">
-            <li className="endpoint">{depot.name} · старт</li>
-            {shares.map(({ stop, amount }, i) => <li key={stop.id}>
-              <i>{i + 1}</i><strong>{stop.name}</strong><small>{fmt(stop.volume)} м³ · {money(amount)}</small>
-            </li>)}
-            <li className="endpoint">{depot.name} · возврат</li>
-          </ol>
-        </div>
-      </div>
+      <PilotTripDetails trip={trip} vehicle={vehicle}/>
       <p className="muted">Пробег и тариф условные. Перед выездом перевозчик проверяет маршрут и время на дорогу и погрузку.</p>
-      {completed ? <p className="pilot-notice">Рейс согласован</p> : available ?
+      {completed ? <p className="pilot-notice">Рейс передан перевозчику</p> : available ?
         <button className="button primary" disabled={busy} onClick={onApprove}><CalendarCheck size={16}/> Согласовать рейс</button> :
         <p className="warning">Состав изменился. Пересчитайте маршрут по доступным заявкам.</p>}
     </div>

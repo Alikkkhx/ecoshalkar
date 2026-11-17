@@ -18,4 +18,17 @@ const schema = [
   )`,
 ]
 
+export const runSchema = [
+  `CREATE TABLE IF NOT EXISTS ecoshalkar.pilot_run (
+    id uuid PRIMARY KEY,
+    pickup_date date NOT NULL,
+    trip jsonb NOT NULL,
+    vehicle jsonb NOT NULL,
+    status text NOT NULL DEFAULT 'Запланирована' CHECK (status IN ('Запланирована', 'В процессе', 'Выполнена')),
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `ALTER TABLE ecoshalkar.pilot_request ADD COLUMN IF NOT EXISTS pilot_run_id uuid REFERENCES ecoshalkar.pilot_run(id)`,
+  `CREATE INDEX IF NOT EXISTS pilot_request_run ON ecoshalkar.pilot_request(pilot_run_id) WHERE pilot_run_id IS NOT NULL`,
+]
+
 export default schema

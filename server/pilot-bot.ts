@@ -23,7 +23,7 @@ export function parsePilotDraft(text: string): PilotDraft | null {
   return tenths >= 1 && tenths <= 1000 ? { baseName, volumeTenths: tenths, date, window } : null
 }
 
-export async function telegramReply(update: unknown, store: PilotStore) {
+export async function telegramReply(update: unknown, store: Pick<PilotStore, 'register'>) {
   const payload = objectBody(update)
   const message = objectBody(payload.message)
   const chat = objectBody(message.chat)

@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { neon } from '@neondatabase/serverless'
-import schema from './pilot-schema.js'
+import schema, { runSchema } from './pilot-schema.js'
 import { pilotStore } from './pilot-store.js'
 
 export function runtimeStore() {
@@ -12,7 +12,24 @@ export function runtimeStore() {
 
 export async function migratePilot() {
   const sql = neon(process.env.DATABASE_URL!)
-  await sql.transaction(schema.map((statement) => sql.query(statement)))
+  await sql.transaction([
+    sql.query('SELECT pg_advisory_xact_lock(491725821)'),
+    ...[...schema, ...runSchema].map((statement) => sql.query(statement)),
+  ])
+}
+
+let runMigration: Promise<void> | undefined
+
+export function ensurePilotRuns() {
+  runMigration ??= (async () => {
+    const sql = neon(process.env.DATABASE_URL!)
+    const [version] = await sql`SELECT to_regclass('ecoshalkar.pilot_request_run') IS NOT NULL AS ready`
+    if (!version.ready) await migratePilot()
+  })().catch((error) => {
+    runMigration = undefined
+    throw error
+  })
+  return runMigration
 }
 
 export const json = (value: unknown, status = 200) =>

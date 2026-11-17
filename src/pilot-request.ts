@@ -1,4 +1,10 @@
-import { windows, type TimeWindow } from './model.js'
+import { windows, type Base, type TimeWindow, type Trip, type Vehicle } from './model.js'
+
+export type PilotPoint = Pick<Base, 'id' | 'name' | 'x' | 'y'>
+export type PilotPlanInput = { assignments: { id: number; point: PilotPoint }[]; vehicle: Vehicle }
+export type PilotPlan = { trips: Trip[]; vehicle: Vehicle }
+export type PilotRunStatus = 'Запланирована' | 'В процессе' | 'Выполнена'
+export type PilotRun = { id: string; trip: Trip; vehicle: Vehicle; status: PilotRunStatus }
 
 export type PilotRequest = {
   id: number

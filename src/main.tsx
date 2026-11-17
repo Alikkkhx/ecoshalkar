@@ -12,6 +12,7 @@ import Logistics from './Logistics'
 import { Bases, Requests } from './Management'
 import type { Run } from './model'
 import PilotDesk from './PilotDesk'
+import PilotCarrier from './PilotCarrier'
 import { go, Link, readPage, routeChange } from './routes'
 import { Brand, Dialog } from './ui'
 
@@ -95,6 +96,7 @@ function App() {
 
   if (page === 'landing') return <Landing/>
   const active = navigation.find((item) => item.key === page)
+  const serverPilot = page === 'pilot' || page === 'pilot-carrier'
   const screen = {
     dashboard: () => <Dashboard data={data} startJury={startJury}/>,
     requests: () => <Requests data={data} change={setData} notice={setNotice} createOpen={createOpen} setCreateOpen={setCreateOpen}/>,
@@ -104,6 +106,7 @@ function App() {
     calculator: () => <Calculator/>,
     carrier: () => <Carrier data={data} change={setData} notice={setNotice}/>,
     pilot: () => <PilotDesk bases={data.bases} vehicles={data.vehicles}/>,
+    'pilot-carrier': () => <PilotCarrier/>,
     about: () => <About/>,
   }[page]()
 
@@ -112,19 +115,19 @@ function App() {
     {menu && <button className="nav-backdrop" onClick={() => setMenu(false)} aria-label="Закрыть навигацию"/>}
     <aside className={`sidebar ${menu ? 'sidebar-open' : ''}`}>
       <div className="sidebar-brand"><Link page="landing" aria-label="Главная EcoShalkar"><Brand/></Link><button className="icon-button nav-close" onClick={() => setMenu(false)} aria-label="Закрыть меню"><X size={20}/></button></div>
-      <div className="workspace"><div className="workspace-icon"><MapPinned size={17}/></div><span><strong>Имантау–Шалкар</strong><small>Демо-пространство</small></span></div>
+      <div className="workspace"><div className="workspace-icon"><MapPinned size={17}/></div><span><strong>Имантау–Шалкар</strong><small>{serverPilot ? 'Пространство пилота' : 'Демо-пространство'}</small></span></div>
       <nav className="nav" aria-label="Основная навигация">
         {navigation.map(({ key, title, Icon }) => <Link key={key} page={key} className={page === key || (page === 'jury' && key === 'logistics') ? 'selected' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => setMenu(false)}><Icon size={18}/>{title}</Link>)}
       </nav>
       <div className="sidebar-bottom">
         <Link page="landing" className="sidebar-link">Открыть сайт проекта <ArrowUpRight size={15}/></Link>
-        <button className="sidebar-link" onClick={() => { setMenu(false); setReset(true) }}><RotateCcw size={16}/> Сбросить демо</button>
+        {!serverPilot && <button className="sidebar-link" onClick={() => { setMenu(false); setReset(true) }}><RotateCcw size={16}/> Сбросить демо</button>}
       </div>
     </aside>
     <div className="app-body">
       <header className="topbar">
-        <div className="breadcrumb"><button className="icon-button nav-toggle" aria-label="Открыть меню" onClick={() => setMenu(true)}><Menu size={21}/></button><span>Платформа</span><i>/</i><strong>{active?.title ?? 'Демо для жюри'}</strong></div>
-        {page !== 'pilot' && <div className="top-actions"><span className="demo-label"><i/> Демонстрационные данные</span><button className="button secondary compact-button" onClick={openRequest}><Plus size={17}/><span>Новая заявка</span></button></div>}
+        <div className="breadcrumb"><button className="icon-button nav-toggle" aria-label="Открыть меню" onClick={() => setMenu(true)}><Menu size={21}/></button><span>Платформа</span><i>/</i><strong>{page === 'pilot-carrier' ? 'Рейсы пилота' : active?.title ?? 'Демо для жюри'}</strong></div>
+        {!serverPilot && <div className="top-actions"><span className="demo-label"><i/> Демонстрационные данные</span><button className="button secondary compact-button" onClick={openRequest}><Plus size={17}/><span>Новая заявка</span></button></div>}
       </header>
       <main className="page-content" id="main-content" tabIndex={-1}>
         {warning && <div className="warning storage-warning" role="alert">{warning}<button className="icon-button" onClick={() => setWarning('')} aria-label="Закрыть предупреждение"><X size={17}/></button></div>}
