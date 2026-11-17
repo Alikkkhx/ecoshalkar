@@ -5,6 +5,7 @@ import PilotAccess from './PilotAccess'
 import PilotTrip, { PilotResultJump } from './PilotTrip'
 import { pilotApi, pilotProblem } from './pilot-api'
 import { pilotPickupDate, pilotToday, pilotWindows, type PilotPlan, type PilotPlanInput, type PilotRequest, type PilotRun } from './pilot-request'
+import { pilotTimingFromDraft, type PilotTimingDraft } from './pilot-timing'
 import { Link } from './routes'
 import { Dialog, Empty, PageHeading } from './ui'
 
@@ -19,6 +20,7 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
   const [points, setPoints] = useState<Record<number, string>>({})
   const [vehicleId, setVehicleId] = useState('')
   const [plan, setPlan] = useState<PilotPlan & { input: PilotPlanInput; runIds: string[] }>()
+  const [timingDrafts, setTimingDrafts] = useState<Record<string, PilotTimingDraft>>({})
   const [tripIndex, setTripIndex] = useState(0)
   const [confirmTrip, setConfirmTrip] = useState<Trip>()
   const [completed, setCompleted] = useState<number[]>([])
@@ -32,6 +34,8 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
   const vehicle = vehicles.find((row) => row.id === vehicleId) ?? vehicles[0]
   const activeBases = bases.filter((base) => base.active)
   const trip = plan?.trips[tripIndex]
+  const plannedRunId = plan?.runIds[tripIndex] ?? ''
+  const timingDraft = timingDrafts[plannedRunId] ?? { departure: '', stops: {} }
   const tripIds = trip?.stops.flatMap((stop) => stop.requestIds.map(Number)) ?? []
   const tripCompleted = completed.includes(tripIndex)
   const tripAvailable = tripIds.every((id) => picks.some((row) => row.id === id))
@@ -53,6 +57,7 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
 
   function clearPlan() {
     setPlan(undefined)
+    setTimingDrafts({})
     setTripIndex(0)
     setCompleted([])
     setPlanError('')
@@ -149,7 +154,7 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
     setNotice('')
     try {
       const { requests: updated } = await pilotApi<{ requests: PilotRequest[]; run: PilotRun }>(key, {
-        action: 'publishRun', runId: plan.runIds[tripIndex],
+        action: 'publishRun', runId: plannedRunId, timing: pilotTimingFromDraft(confirmTrip, timingDraft),
         input: { ...plan.input, assignments: plan.input.assignments.filter(({ id }) => ids.has(id)) },
       })
       const byId = new Map(updated.map((row) => [row.id, row]))
@@ -277,6 +282,7 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
     </section>}
     {key && plan && trip && <PilotTrip trip={trip} vehicle={plan.vehicle} count={plan.trips.length}
       index={tripIndex} completed={tripCompleted} available={tripAvailable} busy={busy} onSelect={setTripIndex}
+      timing={timingDraft} onTimingChange={(draft) => setTimingDrafts((old) => ({ ...old, [plannedRunId]: draft }))}
       onApprove={() => { setError(''); setNotice(''); setConfirmTrip(trip) }}/>}
     {selected && <Dialog title={`Согласовать вывоз №${selected.id}`} close={() => { if (!busy) setSelected(null) }}>
       <p className="muted">{selected.baseName} · {fmt(selected.volume)} м³</p>

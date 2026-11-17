@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { pickupWindow, validPickupDate, type PilotPlanInput, type PilotRequest, type PilotRun } from '../src/pilot-request.js'
+import { readPilotTiming } from '../src/pilot-timing.js'
 import { sendPickupNotice } from '../server/pilot-bot.js'
 import { planPilotRequests, readPilotPlan, validPilotId, validRunId } from '../server/pilot-plan.js'
 import { ensurePilotRuns, json, objectBody, runtimeStore, sameSecret } from '../server/pilot-runtime.js'
@@ -41,6 +42,10 @@ function validRequestIds(ids: unknown): ids is number[] {
     ids.every(validPilotId) && new Set(ids).size === ids.length
 }
 
+function validFact(value: unknown): value is number | null {
+  return value === null || typeof value === 'number' && Number.isFinite(value) && value >= 0
+}
+
 async function planOrPublish(store: PilotStore, bot: string, body: Record<string, unknown>) {
   const input = readPilotPlan(body.input)
   if (!input) return json({ error: 'Проверьте заявки, точки на схеме и автомобиль.' }, 400)
@@ -69,7 +74,10 @@ async function planOrPublish(store: PilotStore, bot: string, body: Record<string
       return json({ error: 'Пересчитайте рейс по доступным заявкам.' }, 400)
     }
     if (plan.trips.length !== 1) return json({ error: 'Согласуйте каждый рассчитанный рейс отдельно.' }, 400)
-    scheduled = await store.saveRun(runId, ids, plan.trips[0], plan.vehicle)
+    const [trip] = plan.trips
+    const timing = body.timing === undefined ? null : readPilotTiming(trip, body.timing)
+    if (timing === undefined) return json({ error: 'Сверьте время выезда и остановки с выбранным рейсом.' }, 400)
+    scheduled = await store.saveRun(runId, ids, trip, plan.vehicle, timing)
     run = await store.getRun(runId)
   }
   if (!run || !matchesRun(run, input)) return changed()
@@ -118,11 +126,15 @@ export default {
         return status ? json({ status }) : json({ error: 'Удалить можно запланированный или завершённый рейс. Обновите журнал.' }, 409)
       }
       if (body.action === 'progressRun') {
-        const { runId, status } = body
+        const { runId, status, actualKm = null, actualVolume = null } = body
         if (!validRunId(runId) || (status !== 'В процессе' && status !== 'Выполнена')) {
           return json({ error: 'Проверьте рейс и статус.' }, 400)
         }
-        const run = await store.progressRun(runId, status)
+        if (!validFact(actualKm) || !validFact(actualVolume) ||
+            (status === 'В процессе' && (actualKm !== null || actualVolume !== null))) {
+          return json({ error: 'Укажите неотрицательный пробег и объём или оставьте поля пустыми.' }, 400)
+        }
+        const run = await store.progressRun(runId, status, { actualKm, actualVolume })
         return run ? json({ run }) : json({ error: 'Статус изменился. Обновите список рейсов.' }, 409)
       }
       const { id, ids, date, window } = body

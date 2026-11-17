@@ -1,6 +1,8 @@
 import { ArrowDown, CalendarCheck } from 'lucide-react'
 import { depot, fmt, money, prettyDate, type Trip, type Vehicle } from './model'
 import { tripShares } from './pilot'
+import type { PilotTimingDraft } from './pilot-timing'
+import PilotTimingEditor from './PilotTiming'
 import RouteMap from './RouteMap'
 
 export function PilotResultJump({ target, visible }: { target: string; visible: boolean }) {
@@ -36,9 +38,10 @@ export function PilotTripDetails({ trip, vehicle }: { trip: Trip; vehicle: Vehic
 export const pilotTripSummary = (trip: Trip, vehicle: Vehicle) =>
   `${prettyDate(trip.date)} · ${trip.window} · ${vehicle.name} · ${fmt(trip.volume)} из ${fmt(vehicle.capacity)} м³`
 
-export default function PilotTrip({ trip, vehicle, count, index, completed, available, busy, onSelect, onApprove }: {
+export default function PilotTrip({ trip, vehicle, count, index, completed, available, busy, timing, onTimingChange, onSelect, onApprove }: {
   trip: Trip; vehicle: Vehicle; count: number; index: number
   completed: boolean; available: boolean; busy: boolean
+  timing: PilotTimingDraft; onTimingChange: (draft: PilotTimingDraft) => void
   onSelect: (index: number) => void; onApprove: () => void
 }) {
   return <section id="pilot-calculated-trip" className="panel pilot-planner pilot-result" tabIndex={-1} aria-labelledby="pilot-trip-heading">
@@ -55,6 +58,7 @@ export default function PilotTrip({ trip, vehicle, count, index, completed, avai
         <p className="muted">Проверьте, можно ли выполнить все рейсы в запрошенных интервалах.</p>
       </>}
       <PilotTripDetails trip={trip} vehicle={vehicle}/>
+      <PilotTimingEditor trip={trip} draft={timing} onChange={onTimingChange} disabled={busy || completed || !available}/>
       <p className="muted">Пробег и тариф условные. Перед выездом перевозчик проверяет маршрут и время на дорогу и погрузку.</p>
       {completed ? <p className="pilot-notice">Рейс передан перевозчику</p> : available ?
         <button className="button primary" disabled={busy} onClick={onApprove}><CalendarCheck size={16}/> Согласовать рейс</button> :

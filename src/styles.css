@@ -290,6 +290,18 @@ input[type=checkbox] { accent-color: var(--green); width: 16px; height: 16px; fl
 .pilot-route-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); width: 100%; gap: 20px; }
 .pilot-route-grid .map { min-height: 0; width: 100%; align-self: start; }
 .pilot-route-grid .stop-list li { flex-wrap: wrap; overflow-wrap: anywhere; }
+.pilot-fact { width: 100%; }
+.pilot-fact table { min-width: 0; white-space: normal; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.pilot-fact :is(td, th) { padding: 8px 12px; }
+.pilot-fact tbody th { background: none; }
+.pilot-timing { display: grid; gap: 8px; width: 100%; font-variant-numeric: tabular-nums; }
+.pilot-timing-departure { max-width: 320px; grid-template-columns: minmax(0, 1fr); }
+.pilot-timing-leg { min-width: 0; max-width: 600px; margin: 0; padding: 0 0 8px; border: 0; border-bottom: 1px solid var(--line); }
+.pilot-timing-leg legend { padding: 4px 0; font-size: 13px; font-weight: 600; }
+.pilot-timing-summary { display: grid; gap: 4px; }
+.pilot-arrivals { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+.pilot-arrivals li, .pilot-arrival-details { display: grid; gap: 4px; padding: 8px 12px; border-radius: 8px; background: #f6f8f6; font-size: 13px; }
+.pilot-timing .pilot-arrival-late { background: #fff3df; color: #683c15; }
 .calculator-fields .form-grid { padding: 0 18px 18px; }
 .calculator-baseline { padding: 12px 18px 16px; border-top: 1px solid var(--line); }
 .baseline-toggle { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }

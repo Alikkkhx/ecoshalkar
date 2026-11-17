@@ -1,4 +1,4 @@
-import type { PilotRequest, PilotRun } from '../src/pilot-request.js'
+import type { PilotRequest, PilotRun, PilotRunFact } from '../src/pilot-request.js'
 import type { TimeWindow } from '../src/model.js'
 
 export type PilotDraft = {
@@ -16,6 +16,7 @@ const fields = `
   pilot_run_id AS "runId",
   notice_sent_at IS NOT NULL AS notified
 `
+const runFields = `id, trip, vehicle, status, timing, actual_km AS "actualKm", actual_volume AS "actualVolume"`
 
 export function pilotStore(query: Query) {
   async function register(updateId: number, chatId: number, draft: PilotDraft) {
@@ -50,14 +51,14 @@ export function pilotStore(query: Query) {
 
   async function getRun(id: string) {
     const [row] = await query(`
-      SELECT id, trip, vehicle, status FROM ecoshalkar.pilot_run WHERE id = $1 AND deleted_at IS NULL
+      SELECT ${runFields} FROM ecoshalkar.pilot_run WHERE id = $1 AND deleted_at IS NULL
     `, [id])
     return row as PilotRun | undefined
   }
 
   async function listRuns() {
     return await query(`
-      SELECT id, trip, vehicle, status FROM ecoshalkar.pilot_run
+      SELECT ${runFields} FROM ecoshalkar.pilot_run
       WHERE deleted_at IS NULL
       ORDER BY (status = 'Выполнена'), pickup_date DESC, created_at DESC LIMIT 100
     `) as unknown as PilotRun[]
@@ -71,13 +72,15 @@ export function pilotStore(query: Query) {
     `) as unknown as PilotRequest[]
   }
 
-  async function progressRun(id: string, status: 'В процессе' | 'Выполнена') {
+  async function progressRun(id: string, status: 'В процессе' | 'Выполнена', fact: PilotRunFact) {
     const previous = status === 'В процессе' ? 'Запланирована' : 'В процессе'
     const [row] = await query(`
-      UPDATE ecoshalkar.pilot_run SET status = $2
+      UPDATE ecoshalkar.pilot_run SET status = $2,
+        actual_km = CASE WHEN $2 = 'Выполнена' AND status = 'В процессе' THEN $4 ELSE actual_km END,
+        actual_volume = CASE WHEN $2 = 'Выполнена' AND status = 'В процессе' THEN $5 ELSE actual_volume END
       WHERE id = $1 AND deleted_at IS NULL AND status IN ($3, $2)
-      RETURNING id, trip, vehicle, status
-    `, [id, status, previous])
+      RETURNING ${runFields}
+    `, [id, status, previous, fact.actualKm, fact.actualVolume])
     return row as PilotRun | undefined
   }
 
@@ -112,7 +115,7 @@ export function pilotStore(query: Query) {
     `, [ids])).map((row) => Number(row.id))
   }
 
-  async function saveRun(id: string, ids: number[], trip: PilotRun['trip'], vehicle: PilotRun['vehicle']) {
+  async function saveRun(id: string, ids: number[], trip: PilotRun['trip'], vehicle: PilotRun['vehicle'], timing: PilotRun['timing']) {
     return await query(`
       WITH eligible AS MATERIALIZED (
         SELECT id FROM ecoshalkar.pilot_request
@@ -120,8 +123,8 @@ export function pilotStore(query: Query) {
           AND COALESCE(scheduled_window, requested_window) = $3 AND pilot_run_id IS NULL AND deleted_at IS NULL
         ORDER BY id FOR UPDATE
       ), created AS (
-        INSERT INTO ecoshalkar.pilot_run (id, pickup_date, trip, vehicle)
-        SELECT $4, $2, $5, $6 WHERE (SELECT count(*) FROM eligible) = cardinality($1::int[])
+        INSERT INTO ecoshalkar.pilot_run (id, pickup_date, trip, vehicle, timing)
+        SELECT $4, $2, $5, $6, $7 WHERE (SELECT count(*) FROM eligible) = cardinality($1::int[])
         ON CONFLICT (id) DO NOTHING
         RETURNING id
       )
@@ -129,7 +132,7 @@ export function pilotStore(query: Query) {
       SET scheduled_date = $2, scheduled_window = $3, pilot_run_id = (SELECT id FROM created)
       WHERE id IN (SELECT id FROM eligible) AND EXISTS (SELECT 1 FROM created)
       RETURNING ${fields}
-    `, [ids, trip.date, trip.window, id, JSON.stringify(trip), JSON.stringify(vehicle)]) as unknown as PilotRequest[]
+    `, [ids, trip.date, trip.window, id, JSON.stringify(trip), JSON.stringify(vehicle), timing ? JSON.stringify(timing) : null]) as unknown as PilotRequest[]
   }
 
   async function schedule(id: number, date: string, window: TimeWindow) {
