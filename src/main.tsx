@@ -103,7 +103,7 @@ function App() {
     jury: () => <Logistics data={juryData} jury leaveJury={() => go('dashboard')} saveRuns={addRuns}/>,
     calculator: () => <Calculator/>,
     carrier: () => <Carrier data={data} change={setData} notice={setNotice}/>,
-    pilot: () => <PilotDesk/>,
+    pilot: () => <PilotDesk bases={data.bases} vehicles={data.vehicles}/>,
     about: () => <About/>,
   }[page]()
 

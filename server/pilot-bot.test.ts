@@ -23,7 +23,7 @@ describe('Заявка из Telegram', () => {
   it('передаёт идентификатор обновления в хранилище и игнорирует групповые чаты', async () => {
     const register = vi.fn(async () => 7)
     const store: PilotStore = {
-      register, list: vi.fn(), get: vi.fn(), schedule: vi.fn(), claimNotice: vi.fn(), finishNotice: vi.fn(),
+      register, list: vi.fn(), get: vi.fn(), schedule: vi.fn(), scheduleTrip: vi.fn(), claimNotice: vi.fn(), finishNotice: vi.fn(),
     }
     const message = `Лесной мыс | 2,5 | ${date} | 08:00-11:00`
     expect(await telegramReply(update(message, 'group'), store)).toBeNull()

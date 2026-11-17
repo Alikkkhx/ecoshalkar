@@ -51,6 +51,22 @@ export function pilotStore(query: Query) {
     return row as PilotRequest | undefined
   }
 
+  async function scheduleTrip(ids: number[], date: string, window: TimeWindow) {
+    return await query(`
+      WITH eligible AS MATERIALIZED (
+        SELECT id FROM ecoshalkar.pilot_request
+        WHERE id = ANY($1::int[]) AND requested_date = $2 AND requested_window = $3
+          AND (scheduled_date IS NULL OR (scheduled_date = $2 AND scheduled_window = $3))
+        ORDER BY id FOR UPDATE
+      )
+      UPDATE ecoshalkar.pilot_request
+      SET scheduled_date = $2, scheduled_window = $3
+      WHERE id IN (SELECT id FROM eligible)
+        AND (SELECT count(*) FROM eligible) = cardinality($1::int[])
+      RETURNING ${fields}
+    `, [ids, date, window]) as unknown as PilotRequest[]
+  }
+
   async function claimNotice(id: number, claim: string) {
     const [row] = await query(`
       UPDATE ecoshalkar.pilot_request
@@ -71,7 +87,7 @@ export function pilotStore(query: Query) {
     `, [id, claim, delivered])
   }
 
-  return { register, list, get, schedule, claimNotice, finishNotice }
+  return { register, list, get, schedule, scheduleTrip, claimNotice, finishNotice }
 }
 
 export type PilotStore = ReturnType<typeof pilotStore>
