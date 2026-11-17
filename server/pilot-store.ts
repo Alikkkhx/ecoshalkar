@@ -14,6 +14,7 @@ const fields = `
   requested_date::text AS "requestedDate", requested_window AS "requestedWindow",
   scheduled_date::text AS "scheduledDate", scheduled_window AS "scheduledWindow",
   pilot_run_id AS "runId",
+  CASE WHEN telegram_chat_id IS NULL THEN 'web' ELSE 'telegram' END AS source,
   notice_sent_at IS NOT NULL AS notified
 `
 const runFields = `id, trip, vehicle, status, timing, actual_km AS "actualKm", actual_volume AS "actualVolume"`
@@ -28,6 +29,21 @@ export function pilotStore(query: Query) {
       RETURNING id
     `, [updateId, chatId, draft.baseName, draft.volumeTenths, draft.date, draft.window])
     return Number(row.id)
+  }
+
+  async function registerWeb(key: string, draft: PilotDraft) {
+    const [row] = await query(`
+      INSERT INTO ecoshalkar.pilot_request
+        (web_request_id, base_name, volume_tenths, requested_date, requested_window)
+      VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT (web_request_id) DO UPDATE SET web_request_id = EXCLUDED.web_request_id
+      WHERE pilot_request.deleted_at IS NULL AND pilot_request.base_name = EXCLUDED.base_name
+        AND pilot_request.volume_tenths = EXCLUDED.volume_tenths
+        AND pilot_request.requested_date = EXCLUDED.requested_date
+        AND pilot_request.requested_window = EXCLUDED.requested_window
+      RETURNING ${fields}
+    `, [key, draft.baseName, draft.volumeTenths, draft.date, draft.window])
+    return row as PilotRequest | undefined
   }
 
   async function list() {
@@ -166,6 +182,7 @@ export function pilotStore(query: Query) {
       UPDATE ecoshalkar.pilot_request
       SET notice_claim = $2, notice_claim_until = now() + interval '2 minutes'
       WHERE id = $1 AND scheduled_date IS NOT NULL AND notice_sent_at IS NULL AND deleted_at IS NULL
+        AND telegram_chat_id IS NOT NULL
         AND (notice_claim IS NULL OR notice_claim_until < now())
       RETURNING telegram_chat_id::text AS chat
     `, [id, claim])
@@ -181,7 +198,7 @@ export function pilotStore(query: Query) {
     `, [id, claim, delivered])
   }
 
-  return { register, list, get, getRequests, getRun, listRuns, listUnassigned, progressRun, deleteRun, deleteRequests, saveRun, schedule, scheduleTrip, claimNotice, finishNotice }
+  return { register, registerWeb, list, get, getRequests, getRun, listRuns, listUnassigned, progressRun, deleteRun, deleteRequests, saveRun, schedule, scheduleTrip, claimNotice, finishNotice }
 }
 
 export type PilotStore = ReturnType<typeof pilotStore>

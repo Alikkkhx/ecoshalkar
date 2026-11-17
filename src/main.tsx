@@ -34,6 +34,7 @@ function App() {
   const [notice, setNotice] = useState('')
   const [warning, setWarning] = useState(initial.warning)
   const [createOpen, setCreateOpen] = useState(false)
+  const [pilotCreateOpen, setPilotCreateOpen] = useState(false)
   const [menu, setMenu] = useState(false)
   const [reset, setReset] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -41,9 +42,11 @@ function App() {
 
   useEffect(() => {
     function navigate() {
-      setPage(readPage())
+      const next = readPage()
+      setPage(next)
       setMenu(false)
       setCreateOpen(false)
+      if (next !== 'pilot') setPilotCreateOpen(false)
       setReset(false)
       window.scrollTo(0, 0)
     }
@@ -76,6 +79,11 @@ function App() {
     setCreateOpen(true)
   }
 
+  function openPilotRequest() {
+    if (page !== 'pilot') go('pilot')
+    setPilotCreateOpen(true)
+  }
+
   function startJury() {
     setJuryData(makeDemo())
     go('jury')
@@ -100,13 +108,14 @@ function App() {
   const serverPilot = page === 'pilot' || page === 'pilot-carrier'
   const screen = {
     dashboard: () => <Dashboard data={data} startJury={startJury}/>,
-    requests: () => <Requests data={data} change={setData} notice={setNotice} createOpen={createOpen} setCreateOpen={setCreateOpen}/>,
+    requests: () => <Requests data={data} change={setData} notice={setNotice} createOpen={createOpen} setCreateOpen={setCreateOpen} openPilotRequest={openPilotRequest}/>,
     bases: () => <Bases data={data} change={setData} notice={setNotice}/>,
     logistics: () => <Logistics data={data} jury={false} leaveJury={() => go('dashboard')} saveRuns={addRuns}/>,
     jury: () => <Logistics data={juryData} jury leaveJury={() => go('dashboard')} saveRuns={addRuns}/>,
     calculator: () => <Calculator/>,
     carrier: () => <Carrier data={data} change={setData} notice={setNotice}/>,
-    pilot: () => <PilotDesk bases={data.bases} vehicles={data.vehicles} pilotKey={pilotKey} setPilotKey={setPilotKey}/>,
+    pilot: () => <PilotDesk bases={data.bases} vehicles={data.vehicles} pilotKey={pilotKey} setPilotKey={setPilotKey}
+      createOpen={pilotCreateOpen} setCreateOpen={setPilotCreateOpen}/>,
     'pilot-carrier': () => <PilotCarrier pilotKey={pilotKey} setPilotKey={setPilotKey}/>,
     about: () => <About/>,
   }[page]()

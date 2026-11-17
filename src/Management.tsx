@@ -82,8 +82,9 @@ export function Bases({ data, change, notice }: { data: DemoData; change: Change
   </>
 }
 
-export function Requests({ data, change, notice, createOpen, setCreateOpen }: {
+export function Requests({ data, change, notice, createOpen, setCreateOpen, openPilotRequest }: {
   data: DemoData; change: Change; notice: Notice; createOpen: boolean; setCreateOpen: (open: boolean) => void
+  openPilotRequest: () => void
 }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<RequestStatus | ''>('')
@@ -114,8 +115,9 @@ export function Requests({ data, change, notice, createOpen, setCreateOpen }: {
   }
 
   return <>
-    <PageHeading title="Заявки на вывоз" description="Создавайте заявки и отслеживайте их выполнение">
-      <button className="button primary" onClick={() => setCreateOpen(true)}><Plus size={18}/> Создать заявку</button>
+    <PageHeading title="Заявки на вывоз" description="Заявки в этой таблице относятся к демо">
+      <button className="button secondary" onClick={() => setCreateOpen(true)}>Создать демозаявку</button>
+      <button className="button primary" onClick={openPilotRequest}><Plus size={18}/> Создать заявку для пилота</button>
     </PageHeading>
     <section className="panel">
       <div className="toolbar">

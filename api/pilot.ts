@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { pickupWindow, validPickupDate, type PilotPlanInput, type PilotRequest, type PilotRun } from '../src/pilot-request.js'
 import { readPilotTiming } from '../src/pilot-timing.js'
-import { sendPickupNotice } from '../server/pilot-bot.js'
+import { readPilotDraft, sendPickupNotice } from '../server/pilot-bot.js'
 import { planPilotRequests, readPilotPlan, validPilotId, validRunId } from '../server/pilot-plan.js'
 import { ensurePilotRuns, json, objectBody, runtimeStore, sameSecret } from '../server/pilot-runtime.js'
 import type { PilotStore } from '../server/pilot-store.js'
 
 async function notify(store: PilotStore, bot: string, request: PilotRequest) {
-  if (request.notified) return request
+  if (request.notified || request.source === 'web') return request
   const claim = randomUUID()
   const chat = await store.claimNotice(request.id, claim)
   if (!chat) return (await store.get(request.id)) ?? request
@@ -113,6 +113,12 @@ export default {
       }
 
       const body = objectBody(await request.json().catch(() => null))
+      if (body.action === 'createRequest') {
+        const draft = readPilotDraft(body)
+        if (!validRunId(body.requestKey) || !draft) return json({ error: 'Проверьте базу, объём, дату и интервал.' }, 400)
+        const request = await store.registerWeb(body.requestKey, draft)
+        return request ? json({ request }, 201) : json({ error: 'Эта отправка уже обработана. Обновите список заявок.' }, 409)
+      }
       if (body.action === 'plan' || body.action === 'publishRun') return await planOrPublish(store, bot, body)
       if (body.action === 'deleteRequests') {
         if (!validRequestIds(body.ids)) return json({ error: 'Проверьте выбранные заявки.' }, 400)

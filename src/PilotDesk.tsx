@@ -1,4 +1,4 @@
-import { CalendarCheck, LogOut, RefreshCw, RotateCw, Route, Trash2, Truck } from 'lucide-react'
+import { CalendarCheck, LogOut, Plus, RefreshCw, RotateCw, Route, Trash2, Truck } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { fmt, prettyDate, type Base, type Trip, type Vehicle } from './model'
 import PilotAccess from './PilotAccess'
@@ -9,10 +9,12 @@ import { pilotTimingFromDraft, type PilotTimingDraft } from './pilot-timing'
 import { Link } from './routes'
 import { Dialog, Empty, PageHeading } from './ui'
 
-export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey: setKey }: {
+export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey: setKey, createOpen, setCreateOpen }: {
   bases: Base[]; vehicles: Vehicle[]; pilotKey: string; setPilotKey: (key: string) => void
+  createOpen: boolean; setCreateOpen: (open: boolean) => void
 }) {
   const loadedKey = useRef('')
+  const createKey = useRef('')
   const tableHeading = useRef<HTMLHeadingElement>(null)
   const [requests, setRequests] = useState<PilotRequest[]>([])
   const [selected, setSelected] = useState<PilotRequest | null>(null)
@@ -39,9 +41,11 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
   const tripIds = trip?.stops.flatMap((stop) => stop.requestIds.map(Number)) ?? []
   const tripCompleted = completed.includes(tripIndex)
   const tripAvailable = tripIds.every((id) => picks.some((row) => row.id === id))
+  const confirmIds = new Set(confirmTrip?.stops.flatMap((stop) => stop.requestIds.map(Number)))
+  const confirmHasTelegram = requests.some((row) => confirmIds.has(row.id) && row.source !== 'web')
 
   useEffect(() => {
-    if (!key || busy || selected || confirmTrip || deleting.length) return
+    if (!key || busy || selected || confirmTrip || deleting.length || createOpen) return
     const request = new AbortController()
     const timer = window.setInterval(async () => {
       if (document.hidden) return
@@ -53,7 +57,40 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
       }
     }, 12000)
     return () => { window.clearInterval(timer); request.abort() }
-  }, [key, busy, selected, confirmTrip, deleting])
+  }, [key, busy, selected, confirmTrip, deleting, createOpen])
+
+  function closeCreate() {
+    createKey.current = ''
+    setCreateOpen(false)
+  }
+
+  async function createRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const base = activeBases.find((item) => item.id === form.get('base'))
+    if (!base) {
+      setError('Выберите активную базу отдыха.')
+      return
+    }
+    createKey.current ||= crypto.randomUUID()
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const { request } = await pilotApi<{ request: PilotRequest }>(key, {
+        action: 'createRequest', requestKey: createKey.current, baseName: base.name,
+        volume: Number(form.get('volume')), date: String(form.get('date')), window: String(form.get('window')),
+      })
+      setRequests((old) => [request, ...old.filter((row) => row.id !== request.id)].slice(0, 100))
+      closeCreate()
+      setNotice(`Заявка №${request.id} создана и доступна для планирования.`)
+      requestAnimationFrame(() => tableHeading.current?.focus({ preventScroll: true }))
+    } catch (cause) {
+      setError(pilotProblem(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function clearPlan() {
     setPlan(undefined)
@@ -135,7 +172,7 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
       const { request } = await pilotApi<{ request: PilotRequest }>(key, { id, date, window })
       setRequests((old) => old.map((row) => row.id === id ? request : row))
       setSelected(null)
-      setNotice(request.notified
+      setNotice(request.source === 'web' ? `Дата вывоза по заявке №${id} согласована.` : request.notified
         ? `Дата согласована. Уведомление по заявке №${id} отправлено.`
         : `Дата согласована. Уведомление по заявке №${id} пока не отправлено. Можно повторить отправку.`)
     } catch (cause) {
@@ -148,23 +185,23 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
   async function approveTrip(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!confirmTrip || !plan) return
-    const ids = new Set(confirmTrip.stops.flatMap((stop) => stop.requestIds.map(Number)))
     setBusy(true)
     setError('')
     setNotice('')
     try {
       const { requests: updated } = await pilotApi<{ requests: PilotRequest[]; run: PilotRun }>(key, {
         action: 'publishRun', runId: plannedRunId, timing: pilotTimingFromDraft(confirmTrip, timingDraft),
-        input: { ...plan.input, assignments: plan.input.assignments.filter(({ id }) => ids.has(id)) },
+        input: { ...plan.input, assignments: plan.input.assignments.filter(({ id }) => confirmIds.has(id)) },
       })
       const byId = new Map(updated.map((row) => [row.id, row]))
       setRequests((old) => old.map((row) => byId.get(row.id) ?? row))
       setCompleted((old) => [...old, tripIndex])
       setConfirmTrip(undefined)
-      const sent = updated.filter((row) => row.notified).length
-      setNotice(sent === updated.length
-        ? `Рейс передан перевозчику. Уведомления отправлены по всем заявкам (${sent}).`
-        : `Рейс передан перевозчику. Отправлено уведомлений: ${sent} из ${updated.length}. Остальные можно отправить повторно в списке заявок.`)
+      const telegram = updated.filter((row) => row.source !== 'web')
+      const sent = telegram.filter((row) => row.notified).length
+      setNotice(!telegram.length ? 'Рейс передан перевозчику.' : sent === telegram.length
+        ? `Рейс передан перевозчику. Уведомления отправлены по всем заявкам из Telegram (${sent}).`
+        : `Рейс передан перевозчику. Отправлено уведомлений в Telegram: ${sent} из ${telegram.length}. Остальные можно отправить повторно в списке заявок.`)
     } catch (cause) {
       setError(pilotProblem(cause))
     } finally {
@@ -207,42 +244,45 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
   }
 
   return <>
-    <PageHeading title="Кабинет пилота" description="Заявки турбаз из Telegram и согласование времени вывоза">
+    <PageHeading title="Кабинет пилота" description={createOpen && !key ? 'Войдите с ключом пилота, чтобы создать заявку.' : 'Заявки турбаз с сайта и из Telegram'}>
       <Link className="button secondary" page="pilot-carrier"><Truck size={16}/> Рейсы пилота</Link>
       {key && <>
+        <button className="button primary" disabled={busy} onClick={() => {
+          setError(''); setNotice(''); setCreateOpen(true)
+        }}><Plus size={16}/> Новая заявка</button>
         <button className="button secondary" disabled={busy} onClick={() => load(key)}><RefreshCw size={16}/> Обновить</button>
         <button className="button secondary" disabled={busy} onClick={() => {
-          setKey(''); setRequests([]); setPoints({}); clearPlan(); setError(''); setNotice('')
+          setKey(''); setRequests([]); setPoints({}); closeCreate(); clearPlan(); setError(''); setNotice('')
         }}><LogOut size={16}/> Выйти</button>
       </>}
     </PageHeading>
-    {!selected && !confirmTrip && !deleting.length && error && <p className="warning" role="alert">{error}</p>}
+    {!selected && !confirmTrip && !deleting.length && !(key && createOpen) && error && <p className="warning" role="alert">{error}</p>}
     {notice && <p className="pilot-notice" role="status">{notice}</p>}
     {!key ? <PilotAccess busy={busy} onSignIn={load}/> : <section className="panel">
       <div className="panel-heading">
-        <div><h2 ref={tableHeading} tabIndex={-1}>Заявки из Telegram</h2><p>Время Казахстана</p></div>
+        <div><h2 ref={tableHeading} tabIndex={-1}>Заявки пилота</h2><p>Время Казахстана</p></div>
         {picks.length > 1 &&
           <button className="button secondary" disabled={busy} onClick={() => askToDelete(picks)}>
             <Trash2 size={16}/> Удалить выбранные ({picks.length})
           </button>}
       </div>
-      {requests.length === 0 ? <Empty>{busy ? 'Загружаем заявки…' : 'Новые заявки появятся после отправки в Telegram.'}</Empty> :
+      {requests.length === 0 ? <Empty>{busy ? 'Загружаем заявки…' : 'Создайте заявку здесь или отправьте её через бот Telegram.'}</Empty> :
         <div className="table-wrap pilot-requests"><table>
           <thead><tr><th>Рейс</th><th>Заявка</th><th>База</th><th>Объём</th><th>Запрошено</th><th>Согласовано</th><th>Уведомление</th><th>Действие</th></tr></thead>
           <tbody>{requests.map((row) => <tr key={row.id}>
             <td className="pilot-checkbox">{canPlan(row) &&
               <input type="checkbox" aria-label={`Выбрать заявку №${row.id}`} disabled={busy}
                 checked={Object.hasOwn(points, row.id)} onChange={(e) => toggleRequest(row, e.target.checked)}/>}</td>
-            <td>№{row.id}</td><td>{row.baseName}</td><td>{fmt(row.volume)} м³</td>
+            <td>№{row.id}<div className="muted">{row.source === 'web' ? 'Сайт' : 'Telegram'}</div></td><td>{row.baseName}</td><td>{fmt(row.volume)} м³</td>
             <td>{prettyDate(row.requestedDate)} · {row.requestedWindow}</td>
             <td>{row.scheduledDate ? <>
               {prettyDate(row.scheduledDate)} · {row.scheduledWindow}
               {!row.runId && <div className="muted">Без рейса</div>}
             </> : 'Ожидает'}</td>
-            <td>{row.scheduledDate ? row.notified ? 'Отправлено' : 'Ожидает отправки' : '—'}</td>
+            <td>{row.source === 'web' ? 'В кабинете' : row.scheduledDate ? row.notified ? 'Отправлено' : 'Ожидает отправки' : '—'}</td>
             <td><div className="row-actions">{!row.scheduledDate
               ? <button className="text-link" disabled={busy} onClick={() => { setSelected(row); setError(''); setNotice('') }}><CalendarCheck size={15}/> Согласовать</button>
-              : !row.notified && <button className="text-link" disabled={busy}
+              : row.source !== 'web' && !row.notified && <button className="text-link" disabled={busy}
                 onClick={() => { if (row.scheduledDate && row.scheduledWindow) void schedule(row.id, row.scheduledDate, row.scheduledWindow) }}>
                 <RotateCw size={15}/> Повторить отправку
               </button>}
@@ -284,6 +324,25 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
       index={tripIndex} completed={tripCompleted} available={tripAvailable} busy={busy} onSelect={setTripIndex}
       timing={timingDraft} onTimingChange={(draft) => setTimingDrafts((old) => ({ ...old, [plannedRunId]: draft }))}
       onApprove={() => { setError(''); setNotice(''); setConfirmTrip(trip) }}/>}
+    {key && createOpen && <Dialog title="Создать заявку для пилота" close={() => { if (!busy) closeCreate() }}>
+      {activeBases.length ? <>
+        <p className="muted">Заявка появится в кабинете пилота с пометкой «Сайт». Согласованное время будет видно здесь.</p>
+        <form onSubmit={createRequest} className="form-grid pilot-schedule">
+          <label className="span-2">База отдыха<select name="base" required defaultValue="">
+            <option value="" disabled>Выберите базу</option>
+            {activeBases.map((base) => <option key={base.id} value={base.id}>{base.name}</option>)}
+          </select></label>
+          <label>Объём отходов, м³<input name="volume" type="number" min=".1" max="100" step=".1" inputMode="decimal" required/></label>
+          <label>Желаемая дата вывоза<input name="date" type="date" min={today} defaultValue={today} max="9999-12-31" required/></label>
+          <label className="span-2">Интервал вывоза<select name="window">{pilotWindows.map((window) => <option key={window}>{window}</option>)}</select></label>
+          {error && <p className="warning span-2" role="alert">{error}</p>}
+          <div className="form-actions span-2">
+            <button className="button secondary" type="button" disabled={busy} onClick={closeCreate}>Отмена</button>
+            <button className="button primary" type="submit" disabled={busy}>{busy ? 'Сохраняем…' : 'Создать заявку'}</button>
+          </div>
+        </form>
+      </> : <Empty>Сначала добавьте активную базу в <Link className="text-link" page="bases">справочник баз отдыха</Link>.</Empty>}
+    </Dialog>}
     {selected && <Dialog title={`Согласовать вывоз №${selected.id}`} close={() => { if (!busy) setSelected(null) }}>
       <p className="muted">{selected.baseName} · {fmt(selected.volume)} м³</p>
       <form className="form-grid pilot-schedule" onSubmit={confirm}>
@@ -292,18 +351,18 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
         {error && <p className="warning span-2" role="alert">{error}</p>}
         <div className="form-actions span-2">
           <button className="button secondary" type="button" disabled={busy} onClick={() => setSelected(null)}>Отмена</button>
-          <button className="button primary" type="submit" disabled={busy}>{busy ? 'Сохраняем…' : 'Согласовать и уведомить'}</button>
+          <button className="button primary" type="submit" disabled={busy}>{busy ? 'Сохраняем…' : selected.source === 'web' ? 'Согласовать вывоз' : 'Согласовать и уведомить'}</button>
         </div>
       </form>
     </Dialog>}
     {confirmTrip && <Dialog title="Согласовать рейс" close={() => { if (!busy) setConfirmTrip(undefined) }}>
       <p>Вывоз {prettyDate(confirmTrip.date)} · {confirmTrip.window} · {fmt(confirmTrip.volume)} м³</p>
-      <p className="muted">Рейс появится у перевозчика. Бот отправит подтверждения по заявкам, для которых они ещё не отправлены.</p>
+      <p className="muted">Рейс появится у перевозчика.{confirmHasTelegram && ' Бот отправит недостающие подтверждения по заявкам из Telegram.'}</p>
       <form className="form-grid pilot-schedule" onSubmit={approveTrip}>
         {error && <p className="warning span-2" role="alert">{error}</p>}
         <div className="form-actions span-2">
           <button className="button secondary" type="button" disabled={busy} onClick={() => setConfirmTrip(undefined)}>Отмена</button>
-          <button className="button primary" type="submit" disabled={busy}>{busy ? 'Отправляем…' : 'Согласовать и уведомить всех'}</button>
+          <button className="button primary" type="submit" disabled={busy}>{busy ? 'Сохраняем…' : confirmHasTelegram ? 'Согласовать и уведомить всех' : 'Подтвердить рейс'}</button>
         </div>
       </form>
     </Dialog>}

@@ -12,15 +12,25 @@ const instruction = () => [
   `Интервалы: ${pilotWindows.join(', ')}. Дата по местному времени Казахстана.`,
 ].join('\n')
 
+export function readPilotDraft(payload: unknown): PilotDraft | null {
+  const { baseName: name, volume, date, window: interval } = objectBody(payload)
+  if (typeof name !== 'string' || typeof volume !== 'number' ||
+      typeof date !== 'string' || typeof interval !== 'string') return null
+  const baseName = name.trim()
+  const window = pickupWindow(interval)
+  const tenths = Math.round(volume * 10)
+  if (baseName.length < 2 || baseName.length > 70 || /[\u0000-\u001f\u007f]/.test(baseName) ||
+      !Number.isFinite(volume) || volume < .1 || volume > 100 || Math.abs(volume * 10 - tenths) > 1e-8 ||
+      !validPickupDate(date) || !window) return null
+  return { baseName, volumeTenths: tenths, date, window }
+}
+
 export function parsePilotDraft(text: string): PilotDraft | null {
   const parts = text.split('|').map((part) => part.trim())
   if (parts.length !== 4) return null
-  const [baseName, volume, date, interval] = parts
-  const window = pickupWindow(interval)
-  if (baseName.length < 2 || baseName.length > 70 || /[\u0000-\u001f\u007f]/.test(baseName) ||
-      !/^\d{1,3}(?:[.,]\d)?$/.test(volume) || !validPickupDate(date) || !window) return null
-  const tenths = Math.round(Number(volume.replace(',', '.')) * 10)
-  return tenths >= 1 && tenths <= 1000 ? { baseName, volumeTenths: tenths, date, window } : null
+  const [baseName, volume, date, window] = parts
+  if (!/^\d{1,3}(?:[.,]\d)?$/.test(volume)) return null
+  return readPilotDraft({ baseName, volume: Number(volume.replace(',', '.')), date, window })
 }
 
 export async function telegramReply(update: unknown, store: Pick<PilotStore, 'register'>) {

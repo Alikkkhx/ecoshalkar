@@ -17,6 +17,11 @@ const schema = [
     CHECK ((scheduled_date IS NULL) = (scheduled_window IS NULL))
   )`,
   `ALTER TABLE ecoshalkar.pilot_request ADD COLUMN IF NOT EXISTS deleted_at timestamptz`,
+  `ALTER TABLE ecoshalkar.pilot_request
+    ALTER COLUMN telegram_update_id DROP NOT NULL,
+    ALTER COLUMN telegram_chat_id DROP NOT NULL,
+    ADD COLUMN IF NOT EXISTS web_request_id uuid`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS pilot_web_request ON ecoshalkar.pilot_request(web_request_id)`,
 ]
 
 export const runSchema = [
