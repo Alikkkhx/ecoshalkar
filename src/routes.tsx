@@ -1,6 +1,6 @@
 import type { ComponentPropsWithoutRef } from 'react'
 
-export const pages = ['dashboard', 'requests', 'bases', 'logistics', 'calculator', 'carrier', 'about', 'landing', 'jury'] as const
+export const pages = ['dashboard', 'requests', 'bases', 'logistics', 'calculator', 'carrier', 'pilot', 'about', 'landing', 'jury'] as const
 export type Page = typeof pages[number]
 export const routeChange = 'ecoshalkar:navigate'
 

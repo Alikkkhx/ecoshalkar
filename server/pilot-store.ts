@@ -1,0 +1,77 @@
+import type { PilotRequest } from '../src/pilot-request'
+import type { TimeWindow } from '../src/model'
+
+export type PilotDraft = {
+  baseName: string
+  volumeTenths: number
+  date: string
+  window: TimeWindow
+}
+
+export type Query = (statement: string, parameters?: unknown[]) => Promise<Record<string, unknown>[]>
+const fields = `
+  id, base_name AS "baseName", volume_tenths::float8 / 10 AS volume,
+  requested_date::text AS "requestedDate", requested_window AS "requestedWindow",
+  scheduled_date::text AS "scheduledDate", scheduled_window AS "scheduledWindow",
+  notice_sent_at IS NOT NULL AS notified
+`
+
+export function pilotStore(query: Query) {
+  async function register(updateId: number, chatId: number, draft: PilotDraft) {
+    const [row] = await query(`
+      INSERT INTO ecoshalkar.pilot_request
+        (telegram_update_id, telegram_chat_id, base_name, volume_tenths, requested_date, requested_window)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      ON CONFLICT (telegram_update_id) DO UPDATE SET telegram_update_id = EXCLUDED.telegram_update_id
+      RETURNING id
+    `, [updateId, chatId, draft.baseName, draft.volumeTenths, draft.date, draft.window])
+    return Number(row.id)
+  }
+
+  async function list() {
+    return await query(`
+      SELECT ${fields} FROM ecoshalkar.pilot_request ORDER BY id DESC LIMIT 100
+    `) as unknown as PilotRequest[]
+  }
+
+  async function get(id: number) {
+    const [row] = await query(`
+      SELECT ${fields} FROM ecoshalkar.pilot_request WHERE id = $1
+    `, [id])
+    return row as PilotRequest | undefined
+  }
+
+  async function schedule(id: number, date: string, window: TimeWindow) {
+    const [row] = await query(`
+      UPDATE ecoshalkar.pilot_request
+      SET scheduled_date = $2, scheduled_window = $3
+      WHERE id = $1 AND (scheduled_date IS NULL OR (scheduled_date = $2 AND scheduled_window = $3))
+      RETURNING ${fields}
+    `, [id, date, window])
+    return row as PilotRequest | undefined
+  }
+
+  async function claimNotice(id: number, claim: string) {
+    const [row] = await query(`
+      UPDATE ecoshalkar.pilot_request
+      SET notice_claim = $2, notice_claim_until = now() + interval '2 minutes'
+      WHERE id = $1 AND scheduled_date IS NOT NULL AND notice_sent_at IS NULL
+        AND (notice_claim IS NULL OR notice_claim_until < now())
+      RETURNING telegram_chat_id::text AS chat
+    `, [id, claim])
+    return row ? String(row.chat) : null
+  }
+
+  async function finishNotice(id: number, claim: string, delivered: boolean) {
+    await query(`
+      UPDATE ecoshalkar.pilot_request
+      SET notice_claim = NULL, notice_claim_until = NULL,
+          notice_sent_at = CASE WHEN $3 THEN now() ELSE notice_sent_at END
+      WHERE id = $1 AND notice_claim = $2
+    `, [id, claim, delivered])
+  }
+
+  return { register, list, get, schedule, claimNotice, finishNotice }
+}
+
+export type PilotStore = ReturnType<typeof pilotStore>

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Calculator as CalculatorIcon, ClipboardList, Info, LayoutDashboard, MapPinned, Menu, Plus, RotateCcw, Route, Truck, X } from 'lucide-react'
+import { ArrowUpRight, Calculator as CalculatorIcon, ClipboardList, Info, LayoutDashboard, MapPinned, Menu, MessageSquare, Plus, RotateCcw, Route, Truck, X } from 'lucide-react'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
@@ -11,6 +11,7 @@ import { loadDemo, makeDemo, saveDemo } from './data'
 import Logistics from './Logistics'
 import { Bases, Requests } from './Management'
 import type { Run } from './model'
+import PilotDesk from './PilotDesk'
 import { go, Link, readPage, routeChange } from './routes'
 import { Brand, Dialog } from './ui'
 
@@ -21,6 +22,7 @@ const navigation = [
   { key: 'logistics', title: 'Логистика', Icon: Route },
   { key: 'calculator', title: 'Калькулятор', Icon: CalculatorIcon },
   { key: 'carrier', title: 'Для перевозчиков', Icon: Truck },
+  { key: 'pilot', title: 'Кабинет пилота', Icon: MessageSquare },
   { key: 'about', title: 'О проекте', Icon: Info },
 ] as const
 function App() {
@@ -101,6 +103,7 @@ function App() {
     jury: () => <Logistics data={juryData} jury leaveJury={() => go('dashboard')} saveRuns={addRuns}/>,
     calculator: () => <Calculator/>,
     carrier: () => <Carrier data={data} change={setData} notice={setNotice}/>,
+    pilot: () => <PilotDesk/>,
     about: () => <About/>,
   }[page]()
 
@@ -121,7 +124,7 @@ function App() {
     <div className="app-body">
       <header className="topbar">
         <div className="breadcrumb"><button className="icon-button nav-toggle" aria-label="Открыть меню" onClick={() => setMenu(true)}><Menu size={21}/></button><span>Платформа</span><i>/</i><strong>{active?.title ?? 'Демо для жюри'}</strong></div>
-        <div className="top-actions"><span className="demo-label"><i/> Демонстрационные данные</span><button className="button secondary compact-button" onClick={openRequest}><Plus size={17}/><span>Новая заявка</span></button></div>
+        {page !== 'pilot' && <div className="top-actions"><span className="demo-label"><i/> Демонстрационные данные</span><button className="button secondary compact-button" onClick={openRequest}><Plus size={17}/><span>Новая заявка</span></button></div>}
       </header>
       <main className="page-content" id="main-content" tabIndex={-1}>
         {warning && <div className="warning storage-warning" role="alert">{warning}<button className="icon-button" onClick={() => setWarning('')} aria-label="Закрыть предупреждение"><X size={17}/></button></div>}
