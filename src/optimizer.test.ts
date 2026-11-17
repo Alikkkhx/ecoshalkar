@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { makeDemo } from './data'
 import { depot, juryIds, windows } from './model'
 import { buildMatrix, cost, estimate, optimize } from './optimizer'
+import { tripShares } from './pilot'
 
 const scenario = () => {
   const data = makeDemo()
@@ -30,6 +31,24 @@ describe('Стоимость и сравнение сценариев', () => {
     expect(estimate(2, 2, 12, 90, 380, 200).savedKm).toBe(-20)
     expect(() => estimate(2, 13, 12, 90, 380, 0)).toThrow(/превышает вместимость/)
     expect(() => estimate(2, -1, 12, 90, 380, 0)).toThrow(/Проверьте/)
+  })
+
+  it('сравнивает с введёнными расходами и пробегом независимо', () => {
+    expect(estimate(5, 2, 12, 90, 380, 40, { trips: 2, km: 300, cost: 80000 })).toMatchObject({
+      beforeTrips: 2, beforeKm: 300, beforeCost: 80000, afterKm: 220, afterCost: 83600, savedKm: 80, savedCost: -3600,
+    })
+    expect(() => estimate(5, 2, 12, 90, 380, 40, { trips: 0, km: 300, cost: 80000 })).toThrow(/фактические данные/)
+  })
+
+  it('распределяет оплату по объёму с округлением до тенге и сохраняет итог', () => {
+    const { bases, requests } = scenario()
+    const [trip] = optimize(requests, bases, 12, 380).trips
+    const shares = tripShares(trip, 380)
+    expect(shares).toHaveLength(5)
+    expect(shares.reduce((total, row) => total + row.amount, 0)).toBe(85120)
+    for (const { stop, amount } of shares) {
+      expect(Math.abs(amount - 85120 * stop.volume / trip.volume)).toBeLessThan(1)
+    }
   })
 })
 

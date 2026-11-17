@@ -246,6 +246,10 @@ input[type=checkbox] { accent-color: var(--green); width: 16px; height: 16px; fl
 .segmented button[aria-pressed=true] { background: #e2f0e5; border-color: #c2dbc8; color: var(--green); }
 .results { margin-top: 16px; display: grid; gap: 12px; justify-items: start; }
 .results > div { width: 100%; }
+.cost-details { width: 100%; padding: 12px 16px; }
+.cost-details summary { cursor: pointer; color: var(--green); font-weight: 600; }
+.cost-details p { margin: 8px 0; font-size: 12px; }
+.cost-details .detail-list > div { grid-template-columns: minmax(0, 1fr) auto; }
 .jury-layout .logistics-map .map > svg { max-height: 320px; }
 .comparison-values { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 12px; }
 .comparison-values > div { background: #f0f3f0; border-radius: 8px; padding: 12px; display: grid; gap: 3px; }
@@ -265,6 +269,10 @@ input[type=checkbox] { accent-color: var(--green); width: 16px; height: 16px; fl
 .app:has(.presentation) :is(.sidebar, .topbar) { display: none; }
 .calculator-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 16px; align-items: start; }
 .calculator-fields .form-grid { padding: 0 18px 18px; }
+.calculator-baseline { padding: 12px 18px 16px; border-top: 1px solid var(--line); }
+.baseline-toggle { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.calculator-baseline p { margin: 8px 0 12px; font-size: 12px; }
+.calculator-baseline .form-grid { padding: 0; }
 .unit-input { position: relative; }
 .unit-input input { padding-right: 54px; }
 .unit-input > span { position: absolute; right: 10px; top: 11px; color: var(--muted); pointer-events: none; }

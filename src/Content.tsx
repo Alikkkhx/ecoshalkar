@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { makeDemo } from './data'
 import { juryIds } from './model'
 import { estimate, optimize } from './optimizer'
+import { pilotMetrics, pilotStages } from './pilot'
 import RouteMap from './RouteMap'
 import { Link } from './routes'
 import { Brand, Comparison, PageHeading } from './ui'
@@ -13,12 +14,6 @@ const process = [
   { title: 'Система собирает рейс', description: 'Группирует совместимые заявки по вместимости машины и предлагает порядок остановок.', Icon: Route },
   { title: 'Перевозчик выполняет рейс', description: 'Видит загрузку и маршрут, обновляет статус рейса и связанных заявок.', Icon: Truck },
 ]
-const pilot = [
-  ['Проверить исходные данные', 'Согласовать точки сбора и приёма, измерить объёмы, пробег и время обслуживания.'],
-  ['Провести пилот', 'Подключить несколько баз и перевозчика, проверить правила совместного вывоза и окна работы.'],
-  ['Сравнить фактические показатели', 'Измерить пробег, стоимость и своевременность вывоза до и после пилота.'],
-]
-
 function RegionProblem() {
   return <p>В сентябре 2026 года Казинформ со ссылкой на региональную палату предпринимателей сообщал, что 48 баз Имантау-Шалкарской зоны возят отходы примерно за 90 км. Возможности координации заявок и совместных рейсов предстоит проверить в пилоте. <a href={source} target="_blank" rel="noreferrer">Сообщение Казинформа</a></p>
 }
@@ -56,15 +51,24 @@ export function Landing() {
 
 export function About() {
   return <>
-    <PageHeading title="О проекте" description="Концепция для IDEA BATTLE — DIGITAL AIMAQ"/>
+    <PageHeading title="О проекте" description="Действующий прототип для IDEA BATTLE — DIGITAL AIMAQ">
+      <Link className="button primary" page="jury">Демо для жюри <ArrowRight size={16}/></Link>
+    </PageHeading>
     <section className="panel about-panel"><h2>Вывоз отходов в курортной зоне</h2><RegionProblem/><p>EcoShalkar объединяет заявки туристических баз и помогает перевозчикам составлять совместные рейсы. Цель пилота в Айыртауском районе — проверить, при каких условиях такой подход сокращает пробег и расходы.</p></section>
     <div className="feature-grid">
       <article className="panel"><h3>Для туризма</h3><p>Базы видят дату и статус заявки и могут планировать вывоз в периоды высокой загрузки.</p></article>
       <article className="panel"><h3>Для бизнеса</h3><p>Перевозчики сравнивают сценарии, оценивают загрузку машин и ведут журнал рейсов.</p></article>
       <article className="panel"><h3>Для окружающей среды</h3><p>Сокращение пробега может снизить расход топлива. Этот эффект предстоит измерить в пилоте.</p></article>
     </div>
-    <section className="panel about-panel"><h2>План пилота</h2><ol className="pilot-list">{pilot.map(([title, text]) => <li key={title}><strong>{title}</strong><p>{text}</p></li>)}</ol></section>
-    <section className="panel about-panel"><h2>Предлагаемая бизнес-модель</h2><p>B2B-подписка за управление заявками и автопарком. Для районных координаторов — лицензия на агрегированную отчётность. Условия и готовность платить проверяются в пилоте.</p><p className="muted">Стадия проекта — концепция и демонстрационный прототип. Организации, контакты, точки сбора, пункт приёма и тарифы в приложении условны.</p></section>
+    <section className="panel about-panel"><h2>Чем отличается подход</h2><p>Телефон и мессенджеры помогают принять заявку. Платформы маршрутизации планируют работу автопарка. EcoShalkar ведёт заявки нескольких турбаз в одном месте, предлагает совместный рейс и показывает расчётную долю затрат каждой базы.</p></section>
+    <section className="panel about-panel"><h2>План пилота</h2><p>Прототип доступен. Этапы ниже запланированы, показатели пилота ещё предстоит измерить.</p><ol className="pilot-list">
+      {pilotStages.map(({ period, title, description }) => <li key={title}><strong>{title}</strong> <small className="muted">{period}</small><p>{description}</p></li>)}
+    </ol></section>
+    <section className="panel about-panel"><h2>Как измерим эффект</h2>
+      <dl className="detail-list">{pilotMetrics.map(([metric, description]) => <div key={metric}><dt>{metric}</dt><dd>{description}</dd></div>)}</dl>
+      <Link className="text-link" page="calculator">Сравнить с фактическим вывозом <ArrowRight size={14}/></Link>
+    </section>
+    <section className="panel about-panel"><h2>Кто согласует рейс и кто платит</h2><p>Базы подтверждают объём и интервал. Перевозчик проверяет маршрут, приём отходов и возможность выполнить заказ, затем согласует цену с базами. Стартовый вариант распределения — по объёму каждой базы. Участники могут договориться о другой схеме до выезда.</p><p>Гипотеза монетизации — B2B-подписка за управление заявками и рейсами для перевозчика или объединения баз. Тариф подписки предстоит проверить на интервью. Обмен данными между организациями появится при подготовке пилота.</p></section>
   </>
 }
 
@@ -79,14 +83,21 @@ const fields = [
 
 export function Calculator() {
   const [values, setValues] = useState(() => fields.map((f) => f.initial))
+  const [measured, setMeasured] = useState(false)
+  const [observed, setObserved] = useState({ trips: '', km: '', cost: '' })
   const parsed = values.map((v) => v.trim() === '' ? NaN : Number(v))
+  const baseline = measured ? {
+    trips: Number(observed.trips),
+    km: Number(observed.km),
+    cost: observed.cost.trim() === '' ? NaN : Number(observed.cost),
+  } : undefined
   let result, error
   try {
     if (fields.some((f, i) => !Number.isFinite(parsed[i]) || parsed[i] < f.min || parsed[i] > f.max ||
       Math.abs(parsed[i] / f.step - Math.round(parsed[i] / f.step)) > 1e-7)) {
       throw new Error('Заполните все поля допустимыми значениями.')
     }
-    result = estimate(parsed[0], parsed[1], parsed[2], parsed[3], parsed[4], parsed[5])
+    result = estimate(parsed[0], parsed[1], parsed[2], parsed[3], parsed[4], parsed[5], baseline)
   } catch (cause) {
     error = cause instanceof Error ? cause.message : 'Не удалось рассчитать расходы.'
   }
@@ -98,8 +109,19 @@ export function Calculator() {
         <div className="form-grid">
           {fields.map((f, i) => <label key={f.key}>{f.name}<div className="unit-input"><input type="number" aria-label={f.name} min={f.min} max={f.max} step={f.step} value={values[i]} onChange={(e) => setValues(values.map((v, index) => index === i ? e.target.value : v))}/><span>{f.unit}</span></div></label>)}
         </div>
+        <div className="calculator-baseline">
+          <label className="baseline-toggle"><input type="checkbox" checked={measured} onChange={(e) => setMeasured(e.target.checked)}/> Использовать фактические рейсы для сравнения</label>
+          {measured && <>
+            <p className="muted">Возьмите общий пробег и фактическую стоимость за тот же объём отходов. Данные остаются на этой странице до обновления.</p>
+            <div className="form-grid">
+              {([['trips', 'Фактическое число рейсов', 1, 10000], ['km', 'Фактический пробег, км', 0.1, 1000000], ['cost', 'Фактические расходы, ₸', 1, 1000000000]] as const).map(([key, label, step, max]) =>
+                <label key={key}>{label}<input type="number" min={key === 'cost' ? 0 : step} max={max} step={step} value={observed[key]} onChange={(e) => setObserved({ ...observed, [key]: e.target.value })}/></label>,
+              )}
+            </div>
+          </>}
+        </div>
       </section>
-      {result ? <Comparison result={result}/> : <section className="panel"><p className="warning calculator-error" role="alert">{error}</p></section>}
+      {result ? <Comparison result={result} volume={parsed[0] * parsed[1]} measured={measured}/> : <section className="panel"><p className="warning calculator-error" role="alert">{error}</p></section>}
     </div>
     <p className="model-note">Математическая модель предполагает общий пункт приёма и одинаковый объём на каждой базе. Дополнительный пробег применяется к рейсам, которые обслуживают несколько баз. Для пилота потребуется проверить фактический маршрут и допустимость совместного вывоза.</p>
   </>

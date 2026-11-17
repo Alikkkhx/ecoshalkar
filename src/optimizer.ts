@@ -112,17 +112,20 @@ export function optimize(requests: Request[], bases: Base[], capacity: number, r
   return { trips, ...compare(requests.length, trips.length, baselineKm, trips.reduce((sum, trip) => sum + trip.km, 0), rate) }
 }
 
-function compare(beforeTrips: number, afterTrips: number, beforeKm: number, afterKm: number, rate: number) {
+function compare(beforeTrips: number, afterTrips: number, beforeKm: number, afterKm: number, rate: number, beforeCost = cost(beforeKm, rate)) {
   const savedKm = beforeKm - afterKm
   return {
     beforeTrips, afterTrips, beforeKm, afterKm, savedKm,
-    beforeCost: cost(beforeKm, rate), afterCost: cost(afterKm, rate),
-    savedCost: cost(savedKm, rate),
+    beforeCost, afterCost: cost(afterKm, rate),
+    savedCost: beforeCost - cost(afterKm, rate),
     percent: beforeKm ? 100 * savedKm / beforeKm : 0,
   }
 }
 
-export function estimate(bases: number, volume: number, capacity: number, distance: number, rate: number, detour: number) {
+export function estimate(
+  bases: number, volume: number, capacity: number, distance: number, rate: number, detour: number,
+  baseline?: { trips: number; km: number; cost: number },
+) {
   const perBase = volumeUnits(volume)
   const room = volumeUnits(capacity)
   if (!Number.isSafeInteger(bases) || bases < 1 || ![volume, capacity, distance, rate, detour].every(Number.isFinite) ||
@@ -135,5 +138,13 @@ export function estimate(bases: number, volume: number, capacity: number, distan
   const sharedTrips = afterTrips === 1
     ? Number(bases > 1)
     : stopsPerTrip === 1 ? 0 : Math.floor(bases / stopsPerTrip) + Number(bases % stopsPerTrip > 1)
-  return compare(bases, afterTrips, bases * 2 * distance, afterTrips * 2 * distance + sharedTrips * detour, rate)
+  if (baseline && (!Number.isSafeInteger(baseline.trips) || baseline.trips < 1 || baseline.trips > 10000 ||
+      !Number.isFinite(baseline.km) || baseline.km < 0.1 || baseline.km > 1000000 ||
+      !Number.isFinite(baseline.cost) || baseline.cost < 0 || baseline.cost > 1000000000)) {
+    throw new Error('Проверьте фактические данные: до 10 000 рейсов, от 0,1 до 1 000 000 км и до 1 млрд ₸.')
+  }
+  return compare(
+    baseline?.trips ?? bases, afterTrips, baseline?.km ?? bases * 2 * distance,
+    afterTrips * 2 * distance + sharedTrips * detour, rate, baseline?.cost,
+  )
 }

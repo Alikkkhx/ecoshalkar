@@ -1,7 +1,8 @@
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Focus, MapPinned, Play, Route, Save } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { depot, fmt, juryIds, prettyDate, type DemoData, type Run, type Vehicle } from './model'
+import { depot, fmt, juryIds, money, prettyDate, type DemoData, type Run, type Vehicle } from './model'
 import { optimize } from './optimizer'
+import { tripShares } from './pilot'
 import RouteMap from './RouteMap'
 import { Comparison, Empty, PageHeading, ResourceBoundary } from './ui'
 
@@ -138,7 +139,17 @@ export default function Logistics({ data, jury, leaveJury, saveRuns }: {
           </>}
         </div>}
       </section>
-      {result && <div className="results" role="status"><div id="scenario-result"><Comparison result={result}/></div>
+      {result && <div className="results"><div id="scenario-result" role="status"><Comparison result={result} volume={total}/></div>
+        {trip && vehicle && <details className="panel cost-details">
+          <summary>Загрузка и доли затрат · рейс {tripIndex + 1}</summary>
+          <p className="muted">Загрузка {fmt(trip.volume / Number(capacity) * 100)}%. Расчётная стоимость делится пропорционально объёму. Итоговую цену стороны согласуют до выезда.</p>
+          <dl className="detail-list">
+            {tripShares(trip, vehicle.rate).map(({ stop, amount }) =>
+              <div key={stop.id}><dt>{stop.name} · {fmt(stop.volume)} м³</dt><dd>{money(amount)}</dd></div>,
+            )}
+          </dl>
+          <p className="muted">Интервал группирует заявки. Дорожное время, погрузку и занятость машины проверяет перевозчик.</p>
+        </details>}
         {jury && <button className="button secondary" onClick={leaveJury}>Завершить демонстрацию <ArrowRight size={17}/></button>}
       </div>}
       </div>

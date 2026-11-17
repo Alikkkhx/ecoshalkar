@@ -48,7 +48,7 @@ export default function RouteMap({ bases, trip, compact = false, selectedBaseIds
         const marked = index >= 0 || selectedBaseIds.includes(base.id)
         return <g key={base.id} transform={`translate(${base.x} ${base.y})`}
           className={compact ? undefined : 'map-point'} role={compact ? undefined : 'button'} tabIndex={compact ? undefined : 0}
-          aria-label={base.name} onClick={compact ? undefined : () => setSelected(base.id)}
+          aria-label={index >= 0 ? `${index + 1}. ${base.name}` : base.name} onClick={compact ? undefined : () => setSelected(base.id)}
           onKeyDown={(e) => { if (!compact && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelected(base.id) } }}>
           <title>{base.name}</title>
           {!compact && <circle className="map-hit" r="19"/>}

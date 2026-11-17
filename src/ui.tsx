@@ -48,18 +48,26 @@ export function PageHeading({ title, description, children }: { title: string; d
   </div>
 }
 
-export function Comparison({ result }: { result: Omit<ReturnType<typeof optimize>, 'trips'> }) {
+export function Comparison({ result, volume, measured = false }: {
+  result: Omit<ReturnType<typeof optimize>, 'trips'>; volume?: number; measured?: boolean
+}) {
   const { beforeTrips, afterTrips, beforeKm, afterKm, savedKm, beforeCost, afterCost, savedCost, percent } = result
-  const summary = savedKm > 0 ? 'Потенциальная экономия' : savedKm < 0 ? 'Увеличение пробега' : 'Пробег одинаковый'
+  const hasVolume = volume !== undefined && volume > 0
+  const sameDirection = Math.sign(savedKm) === Math.sign(savedCost)
+  const summary = !sameDirection ? 'Изменение пробега и расходов' :
+    savedKm > 0 ? 'Потенциальная экономия' : savedKm < 0 ? 'Увеличение пробега' : 'Пробег одинаковый'
+  const signed = (value: number, format: (n: number) => string) =>
+    (value < 0 ? '−' : value > 0 ? '+' : '') + format(Math.abs(value))
   return <section className="panel comparison">
-    <div className="panel-heading"><div><h2>Сравнение сценариев</h2><p>Расчёт по условному километражу и тарифу</p></div></div>
+    <div className="panel-heading"><div><h2>Сравнение сценариев</h2><p>{measured ? 'Ваши фактические данные и прогноз для того же объёма' : 'Модель · один отдельный рейс на заявку, одинаковый тариф'}</p></div></div>
     <div className="comparison-values">
-      <div><span>Отдельные рейсы</span><strong>{fmt(beforeKm)} км</strong><small>{beforeTrips} рейс. · {money(beforeCost)}</small></div>
-      <div><span>Совместный вывоз</span><strong>{fmt(afterKm)} км</strong><small>{afterTrips} рейс. · {money(afterCost)}</small></div>
+      <div><span>{measured ? 'Фактический вывоз' : 'Отдельные рейсы'}</span><strong>{fmt(beforeKm)} км</strong><small>{beforeTrips} рейс. · {money(beforeCost)}</small>{hasVolume && <small>{fmt(beforeKm / volume)} км/м³</small>}</div>
+      <div><span>Совместный вывоз</span><strong>{fmt(afterKm)} км</strong><small>{afterTrips} рейс. · {money(afterCost)}</small>{hasVolume && <small>{fmt(afterKm / volume)} км/м³</small>}</div>
     </div>
-    <div className={`comparison-result ${savedKm < 0 ? 'negative' : ''}`}>
+    <div className={`comparison-result ${savedKm < 0 || savedCost < 0 ? 'negative' : ''}`}>
       <div><ArrowUpRight size={18}/><strong>{summary}</strong></div>
-      <span>{fmt(Math.abs(savedKm))} км · {money(Math.abs(savedCost))} · {fmt(Math.abs(percent))}%</span>
+      <span>{sameDirection ? `${fmt(Math.abs(savedKm))} км · ${money(Math.abs(savedCost))} · ${fmt(Math.abs(percent))}%` :
+        `${signed(-savedKm, fmt)} км · ${signed(-savedCost, money)}`}</span>
     </div>
   </section>
 }
