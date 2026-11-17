@@ -113,8 +113,8 @@ export default function Logistics({ data, jury, leaveJury, saveRuns }: {
     <div className="logistics-grid">
       <div className="route-column" id="route-result">
       <section className="panel logistics-map">
-        <div className="panel-heading"><div><h2>Схема маршрута</h2><p>Демонстрационные точки и расстояния</p></div>
-          <button className="button secondary compact-button" onClick={toggleMap}><MapPinned size={16}/>{showRegion ? 'Схема' : 'Карта района'}</button>
+        <div className="panel-heading"><div><h2>{showRegion ? 'Карта района' : 'Схема маршрута'}</h2><p>{showRegion ? 'Расположение озёр Имантау и Шалкар' : 'Условная дорожная сеть и порядок остановок'}</p></div>
+          <button className="button secondary compact-button" onClick={toggleMap}><MapPinned size={16}/>{showRegion ? 'К схеме рейса' : 'Карта района'}</button>
         </div>
         {showRegion ? <ResourceBoundary onFailure={mapUnavailable} fallback={null}>
           <Suspense fallback={<div className="map map-loading" role="status">Загружаем карту района…</div>}>
@@ -124,7 +124,7 @@ export default function Logistics({ data, jury, leaveJury, saveRuns }: {
         {mapNotice && <p className="warning map-notice" role="status">{mapNotice}</p>}
         {result && <div className="map-trip-info">
           {result.trips.length > 1 && <div className="segmented" aria-label="Рейс на схеме">
-            {result.trips.map((_, i) => <button key={i} aria-pressed={tripIndex === i} onClick={() => { setTripIndex(i); setShowRegion(false) }}>Рейс {i + 1}</button>)}
+            {result.trips.map((_, i) => <button key={i} aria-pressed={tripIndex === i} onClick={() => setTripIndex(i)}>Рейс {i + 1}</button>)}
           </div>}
           {trip && <>
             <span className="route-summary"><Route size={17}/> {prettyDate(trip.date)} · {trip.window} · {fmt(trip.volume)} из {fmt(Number(capacity))} м³</span>
