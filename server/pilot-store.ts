@@ -15,6 +15,7 @@ const fields = `
   scheduled_date::text AS "scheduledDate", scheduled_window AS "scheduledWindow",
   pilot_run_id AS "runId",
   CASE WHEN telegram_chat_id IS NULL THEN 'web' ELSE 'telegram' END AS source,
+  web_contact AS contact,
   notice_sent_at IS NOT NULL AS notified
 `
 const runFields = `id, trip, vehicle, status, timing, actual_km AS "actualKm", actual_volume AS "actualVolume"`
@@ -31,19 +32,41 @@ export function pilotStore(query: Query) {
     return Number(row.id)
   }
 
-  async function registerWeb(key: string, draft: PilotDraft) {
+  async function registerWeb(key: string, draft: PilotDraft, contact: string | null = null) {
     const [row] = await query(`
       INSERT INTO ecoshalkar.pilot_request
-        (web_request_id, base_name, volume_tenths, requested_date, requested_window)
-      VALUES ($1, $2, $3, $4, $5)
+        (web_request_id, base_name, volume_tenths, requested_date, requested_window, web_contact)
+      VALUES ($1, $2, $3, $4, $5, $6)
       ON CONFLICT (web_request_id) DO UPDATE SET web_request_id = EXCLUDED.web_request_id
       WHERE pilot_request.deleted_at IS NULL AND pilot_request.base_name = EXCLUDED.base_name
         AND pilot_request.volume_tenths = EXCLUDED.volume_tenths
         AND pilot_request.requested_date = EXCLUDED.requested_date
         AND pilot_request.requested_window = EXCLUDED.requested_window
+        AND pilot_request.web_contact IS NOT DISTINCT FROM EXCLUDED.web_contact
       RETURNING ${fields}
-    `, [key, draft.baseName, draft.volumeTenths, draft.date, draft.window])
+    `, [key, draft.baseName, draft.volumeTenths, draft.date, draft.window, contact])
     return row as PilotRequest | undefined
+  }
+
+  async function findWebReceipt(key: string, draft: PilotDraft, contact: string | null) {
+    const [row] = await query(`
+      SELECT id FROM ecoshalkar.pilot_request WHERE web_request_id = $1 AND deleted_at IS NULL
+        AND base_name = $2 AND volume_tenths = $3 AND requested_date = $4 AND requested_window = $5
+        AND web_contact IS NOT DISTINCT FROM $6
+    `, [key, draft.baseName, draft.volumeTenths, draft.date, draft.window, contact])
+    return row ? Number(row.id) : undefined
+  }
+
+  async function takePublicSlot(sender: string) {
+    const [row] = await query(`
+      INSERT INTO ecoshalkar.pilot_web_quota (sender, bucket, used)
+      VALUES ($1, floor(extract(epoch from now()) / 900)::bigint, 1)
+      ON CONFLICT (sender) DO UPDATE SET bucket = EXCLUDED.bucket,
+        used = CASE WHEN pilot_web_quota.bucket < EXCLUDED.bucket THEN 1 ELSE pilot_web_quota.used + 1 END
+      WHERE pilot_web_quota.bucket < EXCLUDED.bucket OR pilot_web_quota.used < 10
+      RETURNING used
+    `, [sender])
+    return Boolean(row)
   }
 
   async function list() {
@@ -198,7 +221,7 @@ export function pilotStore(query: Query) {
     `, [id, claim, delivered])
   }
 
-  return { register, registerWeb, list, get, getRequests, getRun, listRuns, listUnassigned, progressRun, deleteRun, deleteRequests, saveRun, schedule, scheduleTrip, claimNotice, finishNotice }
+  return { register, registerWeb, findWebReceipt, takePublicSlot, list, get, getRequests, getRun, listRuns, listUnassigned, progressRun, deleteRun, deleteRequests, saveRun, schedule, scheduleTrip, claimNotice, finishNotice }
 }
 
 export type PilotStore = ReturnType<typeof pilotStore>

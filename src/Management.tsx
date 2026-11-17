@@ -2,6 +2,7 @@ import { Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { activeRequest, dateKey, fmt, prettyDate, statuses, windows, type Base, type DemoData, type Request, type RequestStatus, type TimeWindow } from './model'
 import { Dialog, Empty, PageHeading, Status } from './ui'
+import { Link } from './routes'
 
 type Change = (update: (data: DemoData) => DemoData) => void
 type Notice = (message: string) => void
@@ -82,9 +83,8 @@ export function Bases({ data, change, notice }: { data: DemoData; change: Change
   </>
 }
 
-export function Requests({ data, change, notice, createOpen, setCreateOpen, openPilotRequest }: {
+export function Requests({ data, change, notice, createOpen, setCreateOpen }: {
   data: DemoData; change: Change; notice: Notice; createOpen: boolean; setCreateOpen: (open: boolean) => void
-  openPilotRequest: () => void
 }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<RequestStatus | ''>('')
@@ -117,7 +117,7 @@ export function Requests({ data, change, notice, createOpen, setCreateOpen, open
   return <>
     <PageHeading title="Заявки на вывоз" description="Заявки в этой таблице относятся к демо">
       <button className="button secondary" onClick={() => setCreateOpen(true)}>Создать демозаявку</button>
-      <button className="button primary" onClick={openPilotRequest}><Plus size={18}/> Создать заявку для пилота</button>
+      <Link className="button primary" page="apply"><Plus size={18}/> Подать заявку на вывоз</Link>
     </PageHeading>
     <section className="panel">
       <div className="toolbar">

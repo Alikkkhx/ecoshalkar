@@ -11,6 +11,7 @@ export type PilotRun = { id: string; trip: Trip; vehicle: Vehicle; status: Pilot
 export type PilotRequest = {
   id: number
   source: 'telegram' | 'web'
+  contact: string | null
   baseName: string
   volume: number
   requestedDate: string

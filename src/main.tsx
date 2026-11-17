@@ -5,6 +5,7 @@ import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './styles.css'
 import Carrier from './Carrier'
+import Apply from './Apply'
 import { About, Calculator, Landing } from './Content'
 import Dashboard from './Dashboard'
 import { loadDemo, makeDemo, saveDemo } from './data'
@@ -34,7 +35,6 @@ function App() {
   const [notice, setNotice] = useState('')
   const [warning, setWarning] = useState(initial.warning)
   const [createOpen, setCreateOpen] = useState(false)
-  const [pilotCreateOpen, setPilotCreateOpen] = useState(false)
   const [menu, setMenu] = useState(false)
   const [reset, setReset] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -42,11 +42,9 @@ function App() {
 
   useEffect(() => {
     function navigate() {
-      const next = readPage()
-      setPage(next)
+      setPage(readPage())
       setMenu(false)
       setCreateOpen(false)
-      if (next !== 'pilot') setPilotCreateOpen(false)
       setReset(false)
       window.scrollTo(0, 0)
     }
@@ -79,11 +77,6 @@ function App() {
     setCreateOpen(true)
   }
 
-  function openPilotRequest() {
-    if (page !== 'pilot') go('pilot')
-    setPilotCreateOpen(true)
-  }
-
   function startJury() {
     setJuryData(makeDemo())
     go('jury')
@@ -104,18 +97,18 @@ function App() {
   }
 
   if (page === 'landing') return <Landing/>
+  if (page === 'apply') return <Apply/>
   const active = navigation.find((item) => item.key === page)
   const serverPilot = page === 'pilot' || page === 'pilot-carrier'
   const screen = {
     dashboard: () => <Dashboard data={data} startJury={startJury}/>,
-    requests: () => <Requests data={data} change={setData} notice={setNotice} createOpen={createOpen} setCreateOpen={setCreateOpen} openPilotRequest={openPilotRequest}/>,
+    requests: () => <Requests data={data} change={setData} notice={setNotice} createOpen={createOpen} setCreateOpen={setCreateOpen}/>,
     bases: () => <Bases data={data} change={setData} notice={setNotice}/>,
     logistics: () => <Logistics data={data} jury={false} leaveJury={() => go('dashboard')} saveRuns={addRuns}/>,
     jury: () => <Logistics data={juryData} jury leaveJury={() => go('dashboard')} saveRuns={addRuns}/>,
     calculator: () => <Calculator/>,
     carrier: () => <Carrier data={data} change={setData} notice={setNotice}/>,
-    pilot: () => <PilotDesk bases={data.bases} vehicles={data.vehicles} pilotKey={pilotKey} setPilotKey={setPilotKey}
-      createOpen={pilotCreateOpen} setCreateOpen={setPilotCreateOpen}/>,
+    pilot: () => <PilotDesk bases={data.bases} vehicles={data.vehicles} pilotKey={pilotKey} setPilotKey={setPilotKey}/>,
     'pilot-carrier': () => <PilotCarrier pilotKey={pilotKey} setPilotKey={setPilotKey}/>,
     about: () => <About/>,
   }[page]()

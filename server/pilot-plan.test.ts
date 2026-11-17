@@ -5,7 +5,7 @@ import { planPilotRequests, readPilotPlan } from './pilot-plan.js'
 const vehicle = { id: 'truck', name: 'Компакт', capacity: 6, rate: 320 }
 const point = { id: 'b1', name: 'Кедровый мыс', x: 140, y: 151 }
 const request = (id: number, volume: number): PilotRequest => ({
-  id, source: 'telegram', volume, baseName: point.name, requestedDate: pilotToday(), requestedWindow: '08:00–11:00',
+  id, source: 'telegram', contact: null, volume, baseName: point.name, requestedDate: pilotToday(), requestedWindow: '08:00–11:00',
   scheduledDate: null, scheduledWindow: null, runId: null, notified: false,
 })
 

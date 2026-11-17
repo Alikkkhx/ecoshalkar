@@ -9,14 +9,14 @@ import { pilotTimingFromDraft, type PilotTimingDraft } from './pilot-timing'
 import { Link } from './routes'
 import { Dialog, Empty, PageHeading } from './ui'
 
-export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey: setKey, createOpen, setCreateOpen }: {
+export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey: setKey }: {
   bases: Base[]; vehicles: Vehicle[]; pilotKey: string; setPilotKey: (key: string) => void
-  createOpen: boolean; setCreateOpen: (open: boolean) => void
 }) {
   const loadedKey = useRef('')
   const createKey = useRef('')
   const tableHeading = useRef<HTMLHeadingElement>(null)
   const [requests, setRequests] = useState<PilotRequest[]>([])
+  const [createOpen, setCreateOpen] = useState(false)
   const [selected, setSelected] = useState<PilotRequest | null>(null)
   const [deleting, setDeleting] = useState<PilotRequest[]>([])
   const [points, setPoints] = useState<Record<number, string>>({})
@@ -244,7 +244,7 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
   }
 
   return <>
-    <PageHeading title="Кабинет пилота" description={createOpen && !key ? 'Войдите с ключом пилота, чтобы создать заявку.' : 'Заявки турбаз с сайта и из Telegram'}>
+    <PageHeading title="Кабинет пилота" description="Заявки турбаз с сайта и из Telegram">
       <Link className="button secondary" page="pilot-carrier"><Truck size={16}/> Рейсы пилота</Link>
       {key && <>
         <button className="button primary" disabled={busy} onClick={() => {
@@ -273,7 +273,8 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
             <td className="pilot-checkbox">{canPlan(row) &&
               <input type="checkbox" aria-label={`Выбрать заявку №${row.id}`} disabled={busy}
                 checked={Object.hasOwn(points, row.id)} onChange={(e) => toggleRequest(row, e.target.checked)}/>}</td>
-            <td>№{row.id}<div className="muted">{row.source === 'web' ? 'Сайт' : 'Telegram'}</div></td><td>{row.baseName}</td><td>{fmt(row.volume)} м³</td>
+            <td>№{row.id}<div className="muted">{row.source === 'web' ? 'Сайт' : 'Telegram'}</div></td>
+            <td>{row.baseName}{row.contact && <div className="muted pilot-contact">{row.contact}</div>}</td><td>{fmt(row.volume)} м³</td>
             <td>{prettyDate(row.requestedDate)} · {row.requestedWindow}</td>
             <td>{row.scheduledDate ? <>
               {prettyDate(row.scheduledDate)} · {row.scheduledWindow}

@@ -29,7 +29,7 @@ export function Landing() {
         <div><div className="landing-location"><MapPinned size={16}/> Имантау-Шалкарская курортная зона</div>
           <h1>Умная логистика<br className="desktop-break"/> для чистого туризма.</h1>
           <p>Объединяем туристические базы и перевозчиков в единую цифровую систему управления отходами.</p>
-          <div className="heading-actions"><Link className="button primary" page="dashboard">Посмотреть платформу <ArrowRight size={17}/></Link><button className="button secondary" onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ block: 'start', behavior: 'instant' })}>Как это работает <ArrowDown size={16}/></button></div>
+          <div className="heading-actions"><Link className="button primary" page="apply">Подать заявку на вывоз <ArrowRight size={17}/></Link><button className="button secondary" onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ block: 'start', behavior: 'instant' })}>Как это работает <ArrowDown size={16}/></button></div>
           <small>Концептуальный демонстрационный прототип</small>
         </div>
         <div className="landing-preview">

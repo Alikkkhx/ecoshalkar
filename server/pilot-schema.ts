@@ -22,6 +22,12 @@ const schema = [
     ALTER COLUMN telegram_chat_id DROP NOT NULL,
     ADD COLUMN IF NOT EXISTS web_request_id uuid`,
   `CREATE UNIQUE INDEX IF NOT EXISTS pilot_web_request ON ecoshalkar.pilot_request(web_request_id)`,
+  `ALTER TABLE ecoshalkar.pilot_request ADD COLUMN IF NOT EXISTS web_contact text`,
+  `CREATE TABLE IF NOT EXISTS ecoshalkar.pilot_web_quota (
+    sender text PRIMARY KEY,
+    bucket bigint NOT NULL,
+    used integer NOT NULL
+  )`,
 ]
 
 export const runSchema = [

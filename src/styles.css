@@ -323,6 +323,19 @@ input[type=checkbox] { accent-color: var(--green); width: 16px; height: 16px; fl
 .landing-nav { padding: 16px max(24px, calc((100vw - 1192px) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
 .landing footer { border-top: 1px solid var(--line); border-bottom: 0; color: var(--muted); }
 .landing-content { margin: 0 auto; max-width: 1240px; padding: 0 24px 48px; }
+.apply-content { width: min(100% - 32px, 640px); margin: 0 auto; padding: clamp(32px, 7vw, 72px) 0; }
+.apply-intro { margin-bottom: 24px; }
+.apply-page h1 { max-width: none; font-size: clamp(30px, 5vw, 44px); line-height: 1.1; letter-spacing: -.04em; }
+.apply-intro p, .apply-receipt p { margin-top: 8px; color: var(--muted); line-height: 1.6; }
+.apply-card { padding: clamp(16px, 4vw, 28px); }
+.apply-receipt { margin-bottom: 16px; }
+.apply-receipt h2 { display: flex; align-items: center; gap: 8px; }
+.apply-receipt h2 svg { flex: none; color: var(--green); }
+.pilot-contact { max-width: 220px; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .apply-card.form-grid { grid-template-columns: minmax(0, 1fr); }
+  .apply-card .form-actions button { width: 100%; }
+}
 .landing-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: center; padding: clamp(40px, 6vw, 96px) 0; }
 .landing-location { color: var(--green); display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 14px; }
 .landing h1 { font-size: clamp(38px, 6vw, 72px); line-height: .99; font-weight: 600; letter-spacing: -.065em; max-width: 14ch; }
