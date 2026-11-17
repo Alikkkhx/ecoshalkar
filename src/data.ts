@@ -1,4 +1,4 @@
-import { dateKey, windows, type Base, type DemoData, type Request, type Run, type Vehicle } from './model'
+import { dateKey, statuses, windows, type Base, type DemoData, type Request, type Run, type Vehicle } from './model'
 import { optimize } from './optimizer'
 
 const bases: Base[] = [
@@ -46,16 +46,64 @@ export function makeDemo(): DemoData {
 }
 
 const storageKey = 'ecoshalkar.workspace.v1'
+
+type Fields = Record<string, unknown>
+const record = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
+const string = (value: unknown): value is string => typeof value === 'string'
+const text = (value: unknown): value is string => string(value) && value.trim().length > 0
+const number = (value: unknown, min: number, max: number) =>
+  typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+const volume = (value: unknown) => typeof value === 'number' && number(value, 0.1, 100) &&
+  Math.abs(value * 10 - Math.round(value * 10)) < 1e-8
+const date = (value: unknown) => {
+  if (!string(value) || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(value + 'T00:00:00Z')
+  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().startsWith(value + 'T')
+}
+const choice = (options: readonly string[], value: unknown) => string(value) && options.includes(value)
+const point = (item: Fields) => number(item.x, 0, 720) && number(item.y, 0, 410)
+
+function rows(value: unknown, check: (row: Fields) => boolean): value is Fields[] {
+  if (!Array.isArray(value)) return false
+  const ids = new Set<string>()
+  for (const row of value) {
+    if (!record(row) || !text(row.id) || ids.has(row.id) || !check(row)) return false
+    ids.add(row.id)
+  }
+  return true
+}
+
+export function isDemoData(value: unknown): value is DemoData {
+  if (!record(value) ||
+      !rows(value.bases, (b) => point(b) && text(b.name) && text(b.area) && text(b.contact) &&
+        number(b.average, 0, 100) && typeof b.active === 'boolean') ||
+      !rows(value.vehicles, (v) => text(v.name) && volume(v.capacity) && number(v.rate, 0, 100000))) return false
+  const baseIds = new Set(value.bases.map((b) => b.id))
+
+  if (!rows(value.requests, (r) => baseIds.has(r.baseId) && Number.isSafeInteger(r.code) &&
+      number(r.code, 1, Number.MAX_SAFE_INTEGER) && volume(r.volume) && date(r.date) && date(r.created) &&
+      choice(windows, r.window) && choice(statuses, r.status) && string(r.note))) return false
+  const requestsById = new Map(value.requests.map((r) => [r.id, r]))
+  const vehicleIds = new Set(value.vehicles.map((v) => v.id))
+
+  return rows(value.runs, (run) =>
+    vehicleIds.has(run.vehicleId) && text(run.vehicleName) && volume(run.capacity) &&
+    volume(run.volume) && number(run.volume, 0.1, Number(run.capacity)) && number(run.rate, 0, 100000) &&
+    date(run.date) && choice(windows, run.window) &&
+    choice(['Запланирована', 'В процессе', 'Выполнена', 'Отменена'], run.status) &&
+    number(run.km, 0, 1000000) && number(run.returnKm, 0, 1000000) &&
+    rows(run.stops, (stop) => baseIds.has(stop.id) && text(stop.name) && point(stop) && volume(stop.volume) &&
+      number(stop.fromPrevious, 0, 1000000) && Array.isArray(stop.requestIds) && stop.requestIds.length > 0 &&
+      stop.requestIds.every((id: unknown) => requestsById.get(id)?.baseId === stop.id)) && run.stops.length > 0,
+  )
+}
+
 export function loadDemo(): { data: DemoData; warning: string } {
   try {
     const raw = localStorage.getItem(storageKey)
     if (!raw) return { data: makeDemo(), warning: '' }
-    const data: DemoData = JSON.parse(raw)
-    if (!Array.isArray(data?.bases) || !Array.isArray(data.requests) || !Array.isArray(data.vehicles) ||
-      !Array.isArray(data.runs) || !data.vehicles.length ||
-      data.requests.some((r) => !data.bases.some((b) => b.id === r.baseId))) {
-      throw new Error('invalid demo data')
-    }
+    const data: unknown = JSON.parse(raw)
+    if (!isDemoData(data)) throw new Error('invalid demo data')
     return { data, warning: '' }
   } catch {
     return { data: makeDemo(), warning: 'Не удалось прочитать сохранённые данные. Загружен исходный демосценарий.' }

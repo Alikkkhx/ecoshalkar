@@ -11,6 +11,7 @@ import { loadDemo, makeDemo, saveDemo } from './data'
 import Logistics from './Logistics'
 import { Bases, Requests } from './Management'
 import type { Run } from './model'
+import { go, Link, readPage, routeChange } from './routes'
 import { Brand, Dialog } from './ui'
 
 const navigation = [
@@ -22,13 +23,6 @@ const navigation = [
   { key: 'carrier', title: 'Для перевозчиков', Icon: Truck },
   { key: 'about', title: 'О проекте', Icon: Info },
 ] as const
-type Page = typeof navigation[number]['key'] | 'landing' | 'jury'
-
-function readPage(): Page {
-  const key = location.hash.slice(1)
-  return key === 'landing' || key === 'jury' ? key : navigation.find((item) => item.key === key)?.key ?? 'dashboard'
-}
-
 function App() {
   const [page, setPage] = useState(readPage)
   const [initial] = useState(loadDemo)
@@ -50,7 +44,13 @@ function App() {
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', navigate)
-    return () => window.removeEventListener('hashchange', navigate)
+    window.addEventListener('popstate', navigate)
+    window.addEventListener(routeChange, navigate)
+    return () => {
+      window.removeEventListener('hashchange', navigate)
+      window.removeEventListener('popstate', navigate)
+      window.removeEventListener(routeChange, navigate)
+    }
   }, [])
 
   useEffect(() => {
@@ -68,17 +68,13 @@ function App() {
   }, [notice])
 
   function openRequest() {
-    if (page !== 'requests') {
-      setPage('requests')
-      history.pushState(null, '', '#requests')
-      window.scrollTo(0, 0)
-    }
+    if (page !== 'requests') go('requests')
     setCreateOpen(true)
   }
 
   function startJury() {
     setJuryData(makeDemo())
-    location.hash = 'jury'
+    go('jury')
   }
 
   function addRuns(runs: Run[]) {
@@ -101,8 +97,8 @@ function App() {
     dashboard: () => <Dashboard data={data} startJury={startJury}/>,
     requests: () => <Requests data={data} change={setData} notice={setNotice} createOpen={createOpen} setCreateOpen={setCreateOpen}/>,
     bases: () => <Bases data={data} change={setData} notice={setNotice}/>,
-    logistics: () => <Logistics data={data} jury={false} leaveJury={() => { location.hash = 'dashboard' }} saveRuns={addRuns}/>,
-    jury: () => <Logistics data={juryData} jury leaveJury={() => { location.hash = 'dashboard' }} saveRuns={addRuns}/>,
+    logistics: () => <Logistics data={data} jury={false} leaveJury={() => go('dashboard')} saveRuns={addRuns}/>,
+    jury: () => <Logistics data={juryData} jury leaveJury={() => go('dashboard')} saveRuns={addRuns}/>,
     calculator: () => <Calculator/>,
     carrier: () => <Carrier data={data} change={setData} notice={setNotice}/>,
     about: () => <About/>,
@@ -112,20 +108,20 @@ function App() {
     <a className="skip" href="#main-content" onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus() }}>К содержимому</a>
     {menu && <button className="nav-backdrop" onClick={() => setMenu(false)} aria-label="Закрыть навигацию"/>}
     <aside className={`sidebar ${menu ? 'sidebar-open' : ''}`}>
-      <div className="sidebar-brand"><a href="#landing" aria-label="Главная EcoShalkar"><Brand/></a><button className="icon-button nav-close" onClick={() => setMenu(false)} aria-label="Закрыть меню"><X size={20}/></button></div>
+      <div className="sidebar-brand"><Link page="landing" aria-label="Главная EcoShalkar"><Brand/></Link><button className="icon-button nav-close" onClick={() => setMenu(false)} aria-label="Закрыть меню"><X size={20}/></button></div>
       <div className="workspace"><div className="workspace-icon"><MapPinned size={17}/></div><span><strong>Имантау–Шалкар</strong><small>Демо-пространство</small></span></div>
       <nav className="nav" aria-label="Основная навигация">
-        {navigation.map(({ key, title, Icon }) => <a key={key} className={page === key || (page === 'jury' && key === 'logistics') ? 'selected' : ''} aria-current={page === key ? 'page' : undefined} href={'#' + key} onClick={() => setMenu(false)}><Icon size={18}/>{title}</a>)}
+        {navigation.map(({ key, title, Icon }) => <Link key={key} page={key} className={page === key || (page === 'jury' && key === 'logistics') ? 'selected' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => setMenu(false)}><Icon size={18}/>{title}</Link>)}
       </nav>
       <div className="sidebar-bottom">
-        <a href="#landing" className="sidebar-link">Открыть сайт проекта <ArrowUpRight size={15}/></a>
+        <Link page="landing" className="sidebar-link">Открыть сайт проекта <ArrowUpRight size={15}/></Link>
         <button className="sidebar-link" onClick={() => { setMenu(false); setReset(true) }}><RotateCcw size={16}/> Сбросить демо</button>
       </div>
     </aside>
     <div className="app-body">
       <header className="topbar">
         <div className="breadcrumb"><button className="icon-button nav-toggle" aria-label="Открыть меню" onClick={() => setMenu(true)}><Menu size={21}/></button><span>Платформа</span><i>/</i><strong>{active?.title ?? 'Демо для жюри'}</strong></div>
-        <div className="top-actions"><span className="demo-label"><i/> Демо-данные</span><button className="button secondary compact-button" onClick={openRequest}><Plus size={17}/><span>Новая заявка</span></button></div>
+        <div className="top-actions"><span className="demo-label"><i/> Демонстрационные данные</span><button className="button secondary compact-button" onClick={openRequest}><Plus size={17}/><span>Новая заявка</span></button></div>
       </header>
       <main className="page-content" id="main-content" tabIndex={-1}>
         {warning && <div className="warning storage-warning" role="alert">{warning}<button className="icon-button" onClick={() => setWarning('')} aria-label="Закрыть предупреждение"><X size={17}/></button></div>}

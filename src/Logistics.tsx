@@ -1,9 +1,9 @@
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Focus, MapPinned, Play, Route, Save } from 'lucide-react'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { depot, fmt, juryIds, prettyDate, type DemoData, type Run, type Vehicle } from './model'
 import { optimize } from './optimizer'
 import RouteMap from './RouteMap'
-import { Comparison, Empty, PageHeading } from './ui'
+import { Comparison, Empty, PageHeading, ResourceBoundary } from './ui'
 
 const RegionMap = lazy(() => import('./RegionMap'))
 type Result = ReturnType<typeof optimize>
@@ -22,11 +22,22 @@ export default function Logistics({ data, jury, leaveJury, saveRuns }: {
   const [error, setError] = useState('')
   const [processing, setProcessing] = useState(false)
   const [showRegion, setShowRegion] = useState(false)
+  const [mapNotice, setMapNotice] = useState('')
   const [presentation, setPresentation] = useState(false)
   const baseNames = useMemo(() => new Map(data.bases.map((b) => [b.id, b.name])), [data.bases])
   const picks = requests.filter((r) => selected.includes(r.id))
   const total = picks.reduce((sum, r) => sum + r.volume, 0)
   const trip = result?.trips[tripIndex]
+  const mapUnavailable = useCallback(() => {
+    setShowRegion(false)
+    setMapNotice('Карта района недоступна. Показана схема маршрута.')
+  }, [])
+
+  useEffect(() => {
+    if (!showRegion) return
+    window.addEventListener('offline', mapUnavailable)
+    return () => window.removeEventListener('offline', mapUnavailable)
+  }, [showRegion, mapUnavailable])
 
   useEffect(() => {
     if (!jury || !result) return
@@ -37,6 +48,15 @@ export default function Logistics({ data, jury, leaveJury, saveRuns }: {
 
   function clearResult() {
     setResult(undefined); setError(''); setTripIndex(0)
+  }
+
+  function toggleMap() {
+    if (!showRegion && !navigator.onLine) {
+      mapUnavailable()
+      return
+    }
+    setMapNotice('')
+    setShowRegion(!showRegion)
   }
 
   function selectVehicle(v: Vehicle) {
@@ -51,6 +71,7 @@ export default function Logistics({ data, jury, leaveJury, saveRuns }: {
       return
     }
     setError('')
+    setMapNotice('')
     setProcessing(true)
     window.setTimeout(() => {
       try {
@@ -92,10 +113,14 @@ export default function Logistics({ data, jury, leaveJury, saveRuns }: {
       <div className="route-column" id="route-result">
       <section className="panel logistics-map">
         <div className="panel-heading"><div><h2>Схема маршрута</h2><p>Демонстрационные точки и расстояния</p></div>
-          <button className="button secondary compact-button" onClick={() => setShowRegion(!showRegion)}><MapPinned size={16}/>{showRegion ? 'Схема' : 'Карта района'}</button>
+          <button className="button secondary compact-button" onClick={toggleMap}><MapPinned size={16}/>{showRegion ? 'Схема' : 'Карта района'}</button>
         </div>
-        {showRegion ? <Suspense fallback={<div className="map map-loading" role="status">Загружаем карту района…</div>}><RegionMap/></Suspense> :
-          <RouteMap bases={data.bases} trip={trip} selectedBaseIds={picks.map((r) => r.baseId)}/>}
+        {showRegion ? <ResourceBoundary onFailure={mapUnavailable} fallback={null}>
+          <Suspense fallback={<div className="map map-loading" role="status">Загружаем карту района…</div>}>
+            <RegionMap onUnavailable={mapUnavailable}/>
+          </Suspense>
+        </ResourceBoundary> : <RouteMap bases={data.bases} trip={trip} selectedBaseIds={picks.map((r) => r.baseId)}/>}
+        {mapNotice && <p className="warning map-notice" role="status">{mapNotice}</p>}
         {result && <div className="map-trip-info">
           {result.trips.length > 1 && <div className="segmented" aria-label="Рейс на схеме">
             {result.trips.map((_, i) => <button key={i} aria-pressed={tripIndex === i} onClick={() => { setTripIndex(i); setShowRegion(false) }}>Рейс {i + 1}</button>)}
@@ -118,8 +143,8 @@ export default function Logistics({ data, jury, leaveJury, saveRuns }: {
       </div>}
       </div>
       <section className="panel logistics-controls">
-        <div className="panel-heading"><div><h2>Оптимизировать рейсы</h2><p>Отметьте заявки для расчёта</p></div></div>
-        {requests.length ? <>
+        <div className="panel-heading"><div><h2>Оптимизировать рейсы</h2><p>Демонстрационные данные · отметьте заявки</p></div></div>
+        {!vehicle ? <Empty>Добавьте автомобиль в кабинете перевозчика</Empty> : requests.length ? <>
           <div className="selection-head"><span>Выбрано {picks.length} · {fmt(total)} м³</span>
             <button className="text-link" disabled={processing} onClick={() => { setSelected(picks.length === requests.length ? [] : requests.map((r) => r.id)); clearResult() }}>{picks.length === requests.length ? 'Снять все' : 'Выбрать все'}</button>
           </div>

@@ -134,7 +134,7 @@ export function Requests({ data, change, notice, createOpen, setCreateOpen }: {
       <form onSubmit={submit} className="form-grid">
         <label className="span-2">База отдыха<select name="base" aria-label="База отдыха" required defaultValue=""><option value="" disabled>Выберите базу</option>{available.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
         <label>Объём отходов, м³<input type="number" name="volume" required min=".1" max="100" step=".1" placeholder="2,5"/></label>
-        <label>Желаемая дата вывоза<input type="date" name="date" min={dateKey()} defaultValue={dateKey(1)} required/></label>
+        <label>Желаемая дата вывоза<input type="date" name="date" min={dateKey()} max="9999-12-31" defaultValue={dateKey(1)} required/></label>
         <label className="span-2">Временной интервал<select name="window">{windows.map((w) => <option key={w}>{w}</option>)}</select></label>
         <label className="span-2">Комментарий<textarea name="note" rows={3} maxLength={500} placeholder="Например, где находится площадка сбора"/></label>
         <div className="form-actions span-2"><button className="button secondary" type="button" onClick={() => setCreateOpen(false)}>Отмена</button><button className="button primary">Создать заявку</button></div>

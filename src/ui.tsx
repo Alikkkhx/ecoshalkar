@@ -1,5 +1,5 @@
 import { ArrowUpRight, Inbox, X } from 'lucide-react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { Component, useEffect, useRef, type ReactNode } from 'react'
 import { fmt, money, type RequestStatus } from './model'
 import type { optimize } from './optimizer'
 
@@ -14,6 +14,22 @@ export function Status({ status }: { status: RequestStatus | 'На обслуж�
 
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty"><Inbox size={25} aria-hidden="true"/><p>{children}</p></div>
+}
+
+export class ResourceBoundary extends Component<{ children: ReactNode; fallback: ReactNode; onFailure?: () => void }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch() {
+    this.props.onFailure?.()
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children
+  }
 }
 
 export function Dialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {

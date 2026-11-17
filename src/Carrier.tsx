@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { fmt, money, prettyDate, type DemoData, type Run, type RunStatus, type Vehicle } from './model'
 import { cost } from './optimizer'
 import RouteMap from './RouteMap'
+import { Link } from './routes'
 import { Dialog, Empty, PageHeading, Status } from './ui'
 
 const transitions: Record<RunStatus, RunStatus[]> = {
@@ -49,14 +50,14 @@ export default function Carrier({ data, change, notice }: {
 
   return <>
     <PageHeading title="Для перевозчиков" description="Автопарк, доступные заявки и выполнение рейсов">
-      <a className="button primary" href="#logistics">Спланировать рейс <ArrowRight size={17}/></a>
+      <Link className="button primary" page="logistics">Спланировать рейс <ArrowRight size={17}/></Link>
     </PageHeading>
     <section className="panel">
       <div className="panel-heading"><div><h2>Автопарк</h2><p>Вместимость и расчётный тариф</p></div><button className="button secondary" onClick={() => { setError(''); setEditing('new') }}><Plus size={16}/> Добавить</button></div>
-      <div className="vehicle-list">{data.vehicles.map((v) => <div className="vehicle-row" key={v.id}>
+      {data.vehicles.length ? <div className="vehicle-list">{data.vehicles.map((v) => <div className="vehicle-row" key={v.id}>
         <Truck size={19}/><div><strong>{v.name}</strong><small>{fmt(v.capacity)} м³ · {v.rate} ₸/км</small></div>
         <button className="icon-button" aria-label={`Редактировать ${v.name}`} onClick={() => { setError(''); setEditing(v) }}><Pencil size={17}/></button>
-      </div>)}</div>
+      </div>)}</div> : <Empty>Автопарк пуст. Добавьте автомобиль для планирования рейсов</Empty>}
     </section>
     <section className="panel">
       <div className="panel-heading"><div><h2>Сформированные рейсы</h2><p>Выберите рейс, чтобы увидеть маршрут и обновить статус</p></div></div>
@@ -68,7 +69,7 @@ export default function Carrier({ data, change, notice }: {
       </table></div> : <Empty>Рейсы появятся после сохранения маршрута</Empty>}
     </section>
     <section className="panel">
-      <div className="panel-heading"><div><h2>Доступные заявки</h2><p>{available.length} ожидают планирования</p></div><a className="text-link" href="#requests">Все заявки <ArrowRight size={14}/></a></div>
+      <div className="panel-heading"><div><h2>Доступные заявки</h2><p>{available.length} ожидают планирования</p></div><Link className="text-link" page="requests">Все заявки <ArrowRight size={14}/></Link></div>
       {available.length ? <div className="table-wrap"><table><thead><tr><th>Заявка</th><th>База отдыха</th><th>Дата и интервал</th><th>Объём</th></tr></thead>
         <tbody>{available.map((r) => <tr key={r.id}><td>ЭШ-{r.code}</td><td>{data.bases.find((b) => b.id === r.baseId)?.name}</td><td>{prettyDate(r.date)} · {r.window}</td><td>{fmt(r.volume)} м³</td></tr>)}</tbody>
       </table></div> : <Empty>Новых заявок нет</Empty>}

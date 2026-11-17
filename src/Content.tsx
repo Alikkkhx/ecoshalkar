@@ -4,6 +4,7 @@ import { makeDemo } from './data'
 import { juryIds } from './model'
 import { estimate, optimize } from './optimizer'
 import RouteMap from './RouteMap'
+import { Link } from './routes'
 import { Brand, Comparison, PageHeading } from './ui'
 
 const source = 'https://www.inform.kz/ru/chto-meshaet-razvitiyu-turizma-vsko-8e7ad18c'
@@ -27,13 +28,13 @@ export function Landing() {
   const vehicle = data.vehicles[0]
   const preview = optimize(data.requests.filter((r) => juryIds.includes(r.id)), data.bases, vehicle.capacity, vehicle.rate)
   return <div className="landing">
-    <header className="landing-nav"><a href="#landing" aria-label="EcoShalkar"><Brand/></a><a className="button secondary" href="#dashboard">Открыть платформу <ArrowRight size={16}/></a></header>
+    <header className="landing-nav"><Link page="landing" aria-label="EcoShalkar"><Brand/></Link><Link className="button secondary" page="dashboard">Открыть платформу <ArrowRight size={16}/></Link></header>
     <main className="landing-content">
       <section className="landing-hero">
         <div><div className="landing-location"><MapPinned size={16}/> Имантау-Шалкарская курортная зона</div>
           <h1>Умная логистика<br className="desktop-break"/> для чистого туризма.</h1>
           <p>Объединяем туристические базы и перевозчиков в единую цифровую систему управления отходами.</p>
-          <div className="heading-actions"><a className="button primary" href="#dashboard">Посмотреть платформу <ArrowRight size={17}/></a><button className="button secondary" onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ block: 'start', behavior: 'instant' })}>Как это работает <ArrowDown size={16}/></button></div>
+          <div className="heading-actions"><Link className="button primary" page="dashboard">Посмотреть платформу <ArrowRight size={17}/></Link><button className="button secondary" onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ block: 'start', behavior: 'instant' })}>Как это работает <ArrowDown size={16}/></button></div>
           <small>Концептуальный демонстрационный прототип</small>
         </div>
         <div className="landing-preview">
@@ -46,8 +47,8 @@ export function Landing() {
       <section className="landing-section" id="how-it-works"><h2>Как работает EcoShalkar</h2><div className="feature-grid">{process.map(({ title, description, Icon }) => <article className="panel" key={title}><Icon size={24}/><h3>{title}</h3><p>{description}</p></article>)}</div></section>
       <section className="landing-split"><h2>Что даёт координация</h2><p>Когда заявки совместимы, базы могут разделить поездку и её расчётную стоимость. Перевозчики видят загрузку машин и порядок остановок, а участники получают общий статус вывоза.</p></section>
       <section className="landing-split"><h2>Для кого</h2><p>Для управляющих туристических баз и компаний по вывозу отходов. Районные координаторы смогут оценивать результаты пилота по агрегированным показателям.</p></section>
-      <section className="landing-split"><h2>Что дальше</h2><p>Пилот в Имантау-Шалкарской зоне, проверка дорожных маршрутов и тарифов, затем подключение новых объектов при подтверждённом эффекте. <a href="#about">О проекте</a></p></section>
-      <section className="landing-cta"><div><h2>Проверьте сценарий совместного вывоза</h2><p>Начните с пяти демонстрационных заявок.</p></div><a className="button primary" href="#jury">Запустить демонстрацию <ArrowRight size={17}/></a></section>
+      <section className="landing-split"><h2>Что дальше</h2><p>Пилот в Имантау-Шалкарской зоне, проверка дорожных маршрутов и тарифов, затем подключение новых объектов при подтверждённом эффекте. <Link page="about">О проекте</Link></p></section>
+      <section className="landing-cta"><div><h2>Проверьте сценарий совместного вывоза</h2><p>Начните с пяти демонстрационных заявок.</p></div><Link className="button primary" page="jury">Запустить демонстрацию <ArrowRight size={17}/></Link></section>
     </main>
     <footer className="landing-nav"><Brand/><span>IDEA BATTLE · DIGITAL AIMAQ</span></footer>
   </div>

@@ -219,6 +219,7 @@ input[type=checkbox] { accent-color: var(--green); width: 16px; height: 16px; fl
 .logistics-map .region-map { margin: 0; aspect-ratio: 720 / 410; z-index: 0; }
 .region-wrap .map-credit { pointer-events: none; z-index: 1; }
 .map-loading { display: grid; place-items: center; color: var(--muted); }
+.map-notice { margin: 0 12px 12px; }
 .logistics-controls { padding-bottom: 14px; }
 .logistics-controls > :is(.button, .warning) { margin: 10px 14px 0; width: calc(100% - 28px); }
 .selection-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 0 14px 8px; font-size: 12px; color: var(--secondary); }
