@@ -1,6 +1,6 @@
-import { pilotToday, pilotWindows, pickupWindow, validPickupDate } from '../src/pilot-request'
-import { objectBody } from './pilot-runtime'
-import type { PilotDraft, PilotStore } from './pilot-store'
+import { pilotToday, pilotWindows, pickupWindow, validPickupDate } from '../src/pilot-request.js'
+import { objectBody } from './pilot-runtime.js'
+import type { PilotDraft, PilotStore } from './pilot-store.js'
 
 const newRequest = 'Подать заявку'
 const keyboard = { keyboard: [[{ text: newRequest }]], resize_keyboard: true, is_persistent: true }

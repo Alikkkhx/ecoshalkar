@@ -1,5 +1,5 @@
-import { telegramApi, telegramReply } from '../server/pilot-bot'
-import { json, migratePilot, objectBody, runtimeStore, sameSecret } from '../server/pilot-runtime'
+import { telegramApi, telegramReply } from '../server/pilot-bot.js'
+import { json, migratePilot, objectBody, runtimeStore, sameSecret } from '../server/pilot-runtime.js'
 
 export default {
   async fetch(request: Request) {

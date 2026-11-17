@@ -1,5 +1,5 @@
-import type { PilotRequest } from '../src/pilot-request'
-import type { TimeWindow } from '../src/model'
+import type { PilotRequest } from '../src/pilot-request.js'
+import type { TimeWindow } from '../src/model.js'
 
 export type PilotDraft = {
   baseName: string

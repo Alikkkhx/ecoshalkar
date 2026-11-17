@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { neon } from '@neondatabase/serverless'
-import schema from './pilot-schema'
-import { pilotStore } from './pilot-store'
+import schema from './pilot-schema.js'
+import { pilotStore } from './pilot-store.js'
 
 export function runtimeStore() {
   const url = process.env.DATABASE_URL

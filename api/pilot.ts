@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { pickupWindow, validPickupDate } from '../src/pilot-request'
-import { sendPickupNotice } from '../server/pilot-bot'
-import { json, objectBody, runtimeStore, sameSecret } from '../server/pilot-runtime'
+import { pickupWindow, validPickupDate } from '../src/pilot-request.js'
+import { sendPickupNotice } from '../server/pilot-bot.js'
+import { json, objectBody, runtimeStore, sameSecret } from '../server/pilot-runtime.js'
 
 export default {
   async fetch(request: Request) {

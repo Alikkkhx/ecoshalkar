@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { pilotToday, validPickupDate } from '../src/pilot-request'
-import { parsePilotDraft, telegramReply } from './pilot-bot'
-import type { PilotStore } from './pilot-store'
+import { pilotToday, validPickupDate } from '../src/pilot-request.js'
+import { parsePilotDraft, telegramReply } from './pilot-bot.js'
+import type { PilotStore } from './pilot-store.js'
 
 const date = pilotToday()
 const update = (text: string, type = 'private') => ({ update_id: 42, message: { chat: { id: 19, type }, text } })

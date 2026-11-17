@@ -1,4 +1,4 @@
-import { windows, type TimeWindow } from './model'
+import { windows, type TimeWindow } from './model.js'
 
 export type PilotRequest = {
   id: number
