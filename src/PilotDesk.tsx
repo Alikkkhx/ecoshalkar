@@ -1,5 +1,5 @@
 import { CalendarCheck, LogOut, RefreshCw, RotateCw, Route, Truck } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { fmt, prettyDate, type Base, type Trip, type Vehicle } from './model'
 import PilotAccess from './PilotAccess'
 import PilotTrip from './PilotTrip'
@@ -8,8 +8,10 @@ import { pilotToday, pilotWindows, type PilotPlan, type PilotPlanInput, type Pil
 import { Link } from './routes'
 import { Dialog, Empty, PageHeading } from './ui'
 
-export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles: Vehicle[] }) {
-  const [key, setKey] = useState('')
+export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey: setKey }: {
+  bases: Base[]; vehicles: Vehicle[]; pilotKey: string; setPilotKey: (key: string) => void
+}) {
+  const loadedKey = useRef('')
   const [requests, setRequests] = useState<PilotRequest[]>([])
   const [selected, setSelected] = useState<PilotRequest | null>(null)
   const [points, setPoints] = useState<Record<number, string>>({})
@@ -19,7 +21,7 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
   const [confirmTrip, setConfirmTrip] = useState<Trip>()
   const [completed, setCompleted] = useState<number[]>([])
   const [planError, setPlanError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(Boolean(key))
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const today = pilotToday()
@@ -93,20 +95,29 @@ export default function PilotDesk({ bases, vehicles }: { bases: Base[]; vehicles
     }
   }
 
-  async function load(credential: string) {
+  const load = useCallback(async (credential: string, signal?: AbortSignal) => {
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      const body = await pilotApi<{ requests: PilotRequest[] }>(credential)
+      const body = await pilotApi<{ requests: PilotRequest[] }>(credential, undefined, signal)
+      if (signal?.aborted) return
+      loadedKey.current = credential
       setRequests(body.requests)
-      setKey(credential)
+      if (!key) setKey(credential)
     } catch (cause) {
-      setError(pilotProblem(cause))
+      if (!signal?.aborted) setError(pilotProblem(cause))
     } finally {
-      setBusy(false)
+      if (!signal?.aborted) setBusy(false)
     }
-  }
+  }, [key, setKey])
+
+  useEffect(() => {
+    if (!key || loadedKey.current === key) return
+    const request = new AbortController()
+    void load(key, request.signal)
+    return () => request.abort()
+  }, [key, load])
 
   async function schedule(id: number, date: string, window: string) {
     setBusy(true)

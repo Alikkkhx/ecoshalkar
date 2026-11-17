@@ -1,5 +1,5 @@
 import { ArrowLeft, LogOut, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { fmt, prettyDate } from './model'
 import PilotAccess from './PilotAccess'
 import { PilotTripDetails, pilotTripSummary } from './PilotTrip'
@@ -8,30 +8,41 @@ import type { PilotRun } from './pilot-request'
 import { Link } from './routes'
 import { Empty, PageHeading, Status } from './ui'
 
-export default function PilotCarrier() {
-  const [key, setKey] = useState('')
+export default function PilotCarrier({ pilotKey: key, setPilotKey: setKey }: {
+  pilotKey: string; setPilotKey: (key: string) => void
+}) {
+  const loadedKey = useRef('')
   const [runs, setRuns] = useState<PilotRun[]>([])
   const [selected, setSelected] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(Boolean(key))
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const current = runs.find((run) => run.id === selected)
 
-  async function load(credential: string) {
+  const load = useCallback(async (credential: string, signal?: AbortSignal) => {
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      const data = await pilotApi<{ runs: PilotRun[] }>(credential, undefined, undefined, 'runs')
-      setKey(credential)
+      const data = await pilotApi<{ runs: PilotRun[] }>(credential, undefined, signal, 'runs')
+      if (signal?.aborted) return
+      loadedKey.current = credential
+      if (!key) setKey(credential)
       setRuns(data.runs)
       setSelected((id) => data.runs.some((run) => run.id === id) ? id : data.runs[0]?.id ?? '')
     } catch (cause) {
-      setError(pilotProblem(cause))
+      if (!signal?.aborted) setError(pilotProblem(cause))
     } finally {
-      setBusy(false)
+      if (!signal?.aborted) setBusy(false)
     }
-  }
+  }, [key, setKey])
+
+  useEffect(() => {
+    if (!key || loadedKey.current === key) return
+    const request = new AbortController()
+    void load(key, request.signal)
+    return () => request.abort()
+  }, [key, load])
 
   async function progress(run: PilotRun, status: 'В процессе' | 'Выполнена') {
     setBusy(true)
@@ -62,7 +73,7 @@ export default function PilotCarrier() {
     {notice && <p className="pilot-notice" role="status">{notice}</p>}
     {!key ? <PilotAccess busy={busy} onSignIn={load}/> : <section className="panel">
       <div className="panel-heading"><div><h2>Журнал рейсов</h2><p>Время Казахстана</p></div></div>
-      {runs.length === 0 ? <Empty>Здесь появятся рейсы, согласованные в кабинете пилота.</Empty> :
+      {runs.length === 0 ? <Empty>{busy ? 'Загружаем рейсы…' : 'Здесь появятся рейсы, согласованные в кабинете пилота.'}</Empty> :
         <div className="table-wrap pilot-requests"><table>
           <thead><tr><th>Дата и интервал</th><th>Автомобиль</th><th>Загрузка</th><th>Статус</th><th>Маршрут</th></tr></thead>
           <tbody>{runs.map((run) => <tr key={run.id}>

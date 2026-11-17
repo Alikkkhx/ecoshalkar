@@ -37,6 +37,7 @@ function App() {
   const [menu, setMenu] = useState(false)
   const [reset, setReset] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [pilotKey, setPilotKey] = useState('')
 
   useEffect(() => {
     function navigate() {
@@ -105,8 +106,8 @@ function App() {
     jury: () => <Logistics data={juryData} jury leaveJury={() => go('dashboard')} saveRuns={addRuns}/>,
     calculator: () => <Calculator/>,
     carrier: () => <Carrier data={data} change={setData} notice={setNotice}/>,
-    pilot: () => <PilotDesk bases={data.bases} vehicles={data.vehicles}/>,
-    'pilot-carrier': () => <PilotCarrier/>,
+    pilot: () => <PilotDesk bases={data.bases} vehicles={data.vehicles} pilotKey={pilotKey} setPilotKey={setPilotKey}/>,
+    'pilot-carrier': () => <PilotCarrier pilotKey={pilotKey} setPilotKey={setPilotKey}/>,
     about: () => <About/>,
   }[page]()
 
