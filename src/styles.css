@@ -276,6 +276,16 @@ input[type=checkbox] { accent-color: var(--green); width: 16px; height: 16px; fl
 .pilot-requests th { position: sticky; top: 0; z-index: 1; }
 .pilot-checkbox input { width: 16px; height: 16px; accent-color: var(--green); }
 .pilot-planner { margin-top: 16px; }
+.pilot-result { scroll-margin-top: 16px; }
+.pilot-route-links { display: grid; justify-items: start; }
+.pilot-route-links > span:has(button) { margin-top: 4px; }
+.pilot-result-jump {
+  display: inline-flex; gap: 8px; align-items: center; min-height: 36px; padding: 4px 8px;
+  border: 1px solid #c8dfcf; border-radius: 8px; background: #e5f2e9; color: var(--green);
+  font-size: 12px; font-weight: 600;
+}
+.pilot-result-jump:hover { background: #d8ebdf; }
+.pilot-result-jump svg { flex: none; }
 .pilot-planner > .form-grid, .pilot-route-content { padding: 0 20px 20px; }
 .pilot-route-content { display: grid; justify-items: start; gap: 12px; }
 .pilot-route-content .segmented { display: flex; flex-wrap: wrap; }

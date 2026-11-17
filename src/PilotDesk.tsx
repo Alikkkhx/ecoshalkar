@@ -2,7 +2,7 @@ import { CalendarCheck, LogOut, RefreshCw, RotateCw, Route, Trash2, Truck } from
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { fmt, prettyDate, type Base, type Trip, type Vehicle } from './model'
 import PilotAccess from './PilotAccess'
-import PilotTrip from './PilotTrip'
+import PilotTrip, { PilotResultJump } from './PilotTrip'
 import { pilotApi, pilotProblem } from './pilot-api'
 import { pilotPickupDate, pilotToday, pilotWindows, type PilotPlan, type PilotPlanInput, type PilotRequest, type PilotRun } from './pilot-request'
 import { Link } from './routes'
@@ -267,9 +267,12 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
           {vehicles.map((row) => <option key={row.id} value={row.id}>{row.name} · {fmt(row.capacity)} м³</option>)}
         </select></label>
         {planError && <p className="warning span-2" role="alert">{planError}</p>}
-        <div className="form-actions span-2"><button className="button primary" type="submit" disabled={busy || !vehicle}>
-          <Route size={16}/> {busy ? 'Обрабатываем…' : 'Рассчитать рейс'}
-        </button></div>
+        <div className="form-actions span-2">
+          <button className="button primary" type="submit" disabled={busy || !vehicle}>
+            <Route size={16}/> {busy ? 'Обрабатываем…' : 'Рассчитать рейс'}
+          </button>
+          <PilotResultJump target="pilot-calculated-trip" visible={Boolean(trip)}/>
+        </div>
       </form>
     </section>}
     {key && plan && trip && <PilotTrip trip={trip} vehicle={plan.vehicle} count={plan.trips.length}

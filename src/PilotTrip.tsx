@@ -1,7 +1,19 @@
-import { CalendarCheck } from 'lucide-react'
+import { ArrowDown, CalendarCheck } from 'lucide-react'
 import { depot, fmt, money, prettyDate, type Trip, type Vehicle } from './model'
 import { tripShares } from './pilot'
 import RouteMap from './RouteMap'
+
+export function PilotResultJump({ target, visible }: { target: string; visible: boolean }) {
+  return <span aria-live="polite">{visible && <button className="pilot-result-jump" type="button"
+    aria-controls={target} onClick={() => {
+      const result = document.getElementById(target)
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      result?.focus({ preventScroll: true })
+      result?.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'instant' : 'smooth' })
+    }}>
+    <ArrowDown size={16} aria-hidden="true"/> Пролистай вниз к рейсу
+  </button>}</span>
+}
 
 export function PilotTripDetails({ trip, vehicle }: { trip: Trip; vehicle: Vehicle }) {
   const shares = tripShares(trip, vehicle.rate)
@@ -29,7 +41,7 @@ export default function PilotTrip({ trip, vehicle, count, index, completed, avai
   completed: boolean; available: boolean; busy: boolean
   onSelect: (index: number) => void; onApprove: () => void
 }) {
-  return <section className="panel pilot-planner" aria-labelledby="pilot-trip-heading">
+  return <section id="pilot-calculated-trip" className="panel pilot-planner pilot-result" tabIndex={-1} aria-labelledby="pilot-trip-heading">
     <div className="panel-heading">
       <div><h2 id="pilot-trip-heading">Предложенный рейс</h2>
         <p>{pilotTripSummary(trip, vehicle)}</p>

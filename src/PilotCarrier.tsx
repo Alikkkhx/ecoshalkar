@@ -2,7 +2,7 @@ import { ArrowLeft, LogOut, RefreshCw, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fmt, prettyDate } from './model'
 import PilotAccess from './PilotAccess'
-import { PilotTripDetails, pilotTripSummary } from './PilotTrip'
+import { PilotResultJump, PilotTripDetails, pilotTripSummary } from './PilotTrip'
 import { pilotApi, pilotProblem } from './pilot-api'
 import { pilotPickupDate, pilotPickupWindow, type PilotRequest, type PilotRun } from './pilot-request'
 import { Link } from './routes'
@@ -16,6 +16,7 @@ export default function PilotCarrier({ pilotKey: key, setPilotKey: setKey }: {
   const [runs, setRuns] = useState<PilotRun[]>([])
   const [unassigned, setUnassigned] = useState<PilotRequest[]>([])
   const [selected, setSelected] = useState('')
+  const [opened, setOpened] = useState('')
   const [deleting, setDeleting] = useState<PilotRun>()
   const [busy, setBusy] = useState(Boolean(key))
   const [error, setError] = useState('')
@@ -89,7 +90,7 @@ export default function PilotCarrier({ pilotKey: key, setPilotKey: setKey }: {
       {key && <>
         <button className="button secondary" disabled={busy} onClick={() => load(key)}><RefreshCw size={16}/> Обновить</button>
         <button className="button secondary" disabled={busy} onClick={() => {
-          setKey(''); setRuns([]); setUnassigned([]); setSelected(''); setError(''); setNotice('')
+          setKey(''); setRuns([]); setUnassigned([]); setSelected(''); setOpened(''); setError(''); setNotice('')
         }}><LogOut size={16}/> Выйти</button>
       </>}
     </PageHeading>
@@ -105,8 +106,12 @@ export default function PilotCarrier({ pilotKey: key, setPilotKey: setKey }: {
           <tbody>{runs.map((run) => <tr key={run.id}>
             <td>{prettyDate(run.trip.date)} · {run.trip.window}</td><td>{run.vehicle.name}</td>
             <td>{fmt(run.trip.volume)} м³</td><td><Status status={run.status}/></td>
-            <td><button className="text-link" disabled={busy} aria-pressed={selected === run.id}
-              onClick={() => setSelected(run.id)}>Открыть рейс</button></td>
+            <td><div className="pilot-route-links">
+              <button className="text-link" disabled={busy} aria-pressed={selected === run.id} onClick={() => {
+                setSelected(run.id); setOpened(run.id)
+              }}>Открыть рейс</button>
+              <PilotResultJump target="pilot-saved-trip" visible={selected === run.id && opened === run.id}/>
+            </div></td>
           </tr>)}</tbody>
         </table></div>}
     </section>}
@@ -126,7 +131,7 @@ export default function PilotCarrier({ pilotKey: key, setPilotKey: setKey }: {
         </tr>)}</tbody>
       </table></div>
     </section>}
-    {current && <section className="panel pilot-planner" aria-labelledby="pilot-saved-route">
+    {current && <section id="pilot-saved-trip" className="panel pilot-planner pilot-result" tabIndex={-1} aria-labelledby="pilot-saved-route">
       <div className="panel-heading"><div><h2 id="pilot-saved-route">План вывоза</h2>
         <p>{pilotTripSummary(current.trip, current.vehicle)}</p>
       </div></div>
