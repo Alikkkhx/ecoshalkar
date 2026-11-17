@@ -43,7 +43,7 @@ async function planOrPublish(store: PilotStore, bot: string, body: Record<string
   const rows = await store.getRequests(ids)
   const changed = () => json({ error: 'Состав рейса изменился. Обновите список и пересчитайте маршрут.' }, 409)
   if (body.action === 'plan') {
-    if (rows.length !== ids.length || rows.some((row) => row.scheduledDate)) return changed()
+    if (rows.length !== ids.length || rows.some((row) => row.runId)) return changed()
     try {
       return json(planPilotRequests(input, rows))
     } catch (error) {
@@ -53,11 +53,10 @@ async function planOrPublish(store: PilotStore, bot: string, body: Record<string
   }
   const { runId } = body
   if (!validRunId(runId)) return json({ error: 'Проверьте идентификатор рейса.' }, 400)
-  await ensurePilotRuns()
   let run = await store.getRun(runId)
   let scheduled: PilotRequest[] = []
   if (!run) {
-    if (rows.length !== ids.length || rows.some((row) => row.scheduledDate)) return changed()
+    if (rows.length !== ids.length || rows.some((row) => row.runId)) return changed()
     let plan
     try {
       plan = planPilotRequests(input, rows)
@@ -70,7 +69,7 @@ async function planOrPublish(store: PilotStore, bot: string, body: Record<string
   }
   if (!run || !matchesRun(run, input)) return changed()
   if (!scheduled.length) scheduled = await store.getRequests(ids)
-  if (scheduled.length !== ids.length) return changed()
+  if (scheduled.length !== ids.length || scheduled.some((row) => row.runId !== runId)) return changed()
   return json({ run, requests: await notifyRequests(store, bot, scheduled) })
 }
 
@@ -91,22 +90,27 @@ export default {
     try {
       const store = runtimeStore()
       if (!store) return json({ error: 'Хранилище недоступно.' }, 503)
+      await ensurePilotRuns()
       if (request.method === 'GET') {
         if (new URL(request.url).searchParams.get('view') === 'runs') {
-          await ensurePilotRuns()
-          return json({ runs: await store.listRuns() })
+          const [runs, unassigned] = await Promise.all([store.listRuns(), store.listUnassigned()])
+          return json({ runs, unassigned })
         }
         return json({ requests: await store.list() })
       }
 
       const body = objectBody(await request.json().catch(() => null))
       if (body.action === 'plan' || body.action === 'publishRun') return await planOrPublish(store, bot, body)
+      if (body.action === 'deleteRun') {
+        if (!validRunId(body.runId)) return json({ error: 'Проверьте идентификатор рейса.' }, 400)
+        const status = await store.deleteRun(body.runId)
+        return status ? json({ status }) : json({ error: 'Удалить можно запланированный или завершённый рейс. Обновите журнал.' }, 409)
+      }
       if (body.action === 'progressRun') {
         const { runId, status } = body
         if (!validRunId(runId) || (status !== 'В процессе' && status !== 'Выполнена')) {
           return json({ error: 'Проверьте рейс и статус.' }, 400)
         }
-        await ensurePilotRuns()
         const run = await store.progressRun(runId, status)
         return run ? json({ run }) : json({ error: 'Статус изменился. Обновите список рейсов.' }, 409)
       }

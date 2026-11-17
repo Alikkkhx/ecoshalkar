@@ -14,8 +14,12 @@ export type PilotRequest = {
   requestedWindow: TimeWindow
   scheduledDate: string | null
   scheduledWindow: TimeWindow | null
+  runId: string | null
   notified: boolean
 }
+
+export const pilotPickupDate = (request: PilotRequest) => request.scheduledDate ?? request.requestedDate
+export const pilotPickupWindow = (request: PilotRequest) => request.scheduledWindow ?? request.requestedWindow
 
 export const pilotWindows = windows
 

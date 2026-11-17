@@ -13,6 +13,7 @@ const fields = `
   id, base_name AS "baseName", volume_tenths::float8 / 10 AS volume,
   requested_date::text AS "requestedDate", requested_window AS "requestedWindow",
   scheduled_date::text AS "scheduledDate", scheduled_window AS "scheduledWindow",
+  pilot_run_id AS "runId",
   notice_sent_at IS NOT NULL AS notified
 `
 
@@ -49,7 +50,7 @@ export function pilotStore(query: Query) {
 
   async function getRun(id: string) {
     const [row] = await query(`
-      SELECT id, trip, vehicle, status FROM ecoshalkar.pilot_run WHERE id = $1
+      SELECT id, trip, vehicle, status FROM ecoshalkar.pilot_run WHERE id = $1 AND deleted_at IS NULL
     `, [id])
     return row as PilotRun | undefined
   }
@@ -57,26 +58,51 @@ export function pilotStore(query: Query) {
   async function listRuns() {
     return await query(`
       SELECT id, trip, vehicle, status FROM ecoshalkar.pilot_run
+      WHERE deleted_at IS NULL
       ORDER BY (status = 'Выполнена'), pickup_date DESC, created_at DESC LIMIT 100
     `) as unknown as PilotRun[]
+  }
+
+  async function listUnassigned() {
+    return await query(`
+      SELECT ${fields} FROM ecoshalkar.pilot_request
+      WHERE scheduled_date IS NOT NULL AND pilot_run_id IS NULL
+      ORDER BY scheduled_date DESC, id DESC LIMIT 100
+    `) as unknown as PilotRequest[]
   }
 
   async function progressRun(id: string, status: 'В процессе' | 'Выполнена') {
     const previous = status === 'В процессе' ? 'Запланирована' : 'В процессе'
     const [row] = await query(`
       UPDATE ecoshalkar.pilot_run SET status = $2
-      WHERE id = $1 AND status IN ($3, $2)
+      WHERE id = $1 AND deleted_at IS NULL AND status IN ($3, $2)
       RETURNING id, trip, vehicle, status
     `, [id, status, previous])
     return row as PilotRun | undefined
+  }
+
+  async function deleteRun(id: string) {
+    const [row] = await query(`
+      WITH removed AS (
+        UPDATE ecoshalkar.pilot_run SET deleted_at = COALESCE(deleted_at, now())
+        WHERE id = $1 AND status IN ('Запланирована', 'Выполнена')
+        RETURNING id, status
+      ), released AS (
+        UPDATE ecoshalkar.pilot_request SET pilot_run_id = NULL
+        WHERE pilot_run_id IN (SELECT id FROM removed WHERE status = 'Запланирована')
+        RETURNING id
+      )
+      SELECT status FROM removed
+    `, [id])
+    return row?.status as 'Запланирована' | 'Выполнена' | undefined
   }
 
   async function saveRun(id: string, ids: number[], trip: PilotRun['trip'], vehicle: PilotRun['vehicle']) {
     return await query(`
       WITH eligible AS MATERIALIZED (
         SELECT id FROM ecoshalkar.pilot_request
-        WHERE id = ANY($1::int[]) AND requested_date = $2 AND requested_window = $3
-          AND scheduled_date IS NULL AND pilot_run_id IS NULL
+        WHERE id = ANY($1::int[]) AND COALESCE(scheduled_date, requested_date) = $2
+          AND COALESCE(scheduled_window, requested_window) = $3 AND pilot_run_id IS NULL
         ORDER BY id FOR UPDATE
       ), created AS (
         INSERT INTO ecoshalkar.pilot_run (id, pickup_date, trip, vehicle)
@@ -137,7 +163,7 @@ export function pilotStore(query: Query) {
     `, [id, claim, delivered])
   }
 
-  return { register, list, get, getRequests, getRun, listRuns, progressRun, saveRun, schedule, scheduleTrip, claimNotice, finishNotice }
+  return { register, list, get, getRequests, getRun, listRuns, listUnassigned, progressRun, deleteRun, saveRun, schedule, scheduleTrip, claimNotice, finishNotice }
 }
 
 export type PilotStore = ReturnType<typeof pilotStore>

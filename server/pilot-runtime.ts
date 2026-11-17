@@ -23,7 +23,10 @@ let runMigration: Promise<void> | undefined
 export function ensurePilotRuns() {
   runMigration ??= (async () => {
     const sql = neon(process.env.DATABASE_URL!)
-    const [version] = await sql`SELECT to_regclass('ecoshalkar.pilot_request_run') IS NOT NULL AS ready`
+    const [version] = await sql`
+      SELECT EXISTS (SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'ecoshalkar' AND table_name = 'pilot_run' AND column_name = 'deleted_at') AS ready
+    `
     if (!version.ready) await migratePilot()
   })().catch((error) => {
     runMigration = undefined

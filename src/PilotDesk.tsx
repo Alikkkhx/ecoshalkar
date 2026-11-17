@@ -4,7 +4,7 @@ import { fmt, prettyDate, type Base, type Trip, type Vehicle } from './model'
 import PilotAccess from './PilotAccess'
 import PilotTrip from './PilotTrip'
 import { pilotApi, pilotProblem } from './pilot-api'
-import { pilotToday, pilotWindows, type PilotPlan, type PilotPlanInput, type PilotRequest, type PilotRun } from './pilot-request'
+import { pilotPickupDate, pilotToday, pilotWindows, type PilotPlan, type PilotPlanInput, type PilotRequest, type PilotRun } from './pilot-request'
 import { Link } from './routes'
 import { Dialog, Empty, PageHeading } from './ui'
 
@@ -25,7 +25,8 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const today = pilotToday()
-  const picks = requests.filter((row) => Object.hasOwn(points, row.id) && !row.scheduledDate && row.requestedDate >= today)
+  const canPlan = (row: PilotRequest) => !row.runId && pilotPickupDate(row) >= today
+  const picks = requests.filter((row) => Object.hasOwn(points, row.id) && canPlan(row))
   const vehicle = vehicles.find((row) => row.id === vehicleId) ?? vehicles[0]
   const activeBases = bases.filter((base) => base.active)
   const trip = plan?.trips[tripIndex]
@@ -189,12 +190,15 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
         <div className="table-wrap pilot-requests"><table>
           <thead><tr><th>Рейс</th><th>Заявка</th><th>База</th><th>Объём</th><th>Запрошено</th><th>Согласовано</th><th>Уведомление</th><th>Действие</th></tr></thead>
           <tbody>{requests.map((row) => <tr key={row.id}>
-            <td className="pilot-checkbox">{!row.scheduledDate && row.requestedDate >= today &&
+            <td className="pilot-checkbox">{canPlan(row) &&
               <input type="checkbox" aria-label={`Выбрать заявку №${row.id}`} disabled={busy}
                 checked={Object.hasOwn(points, row.id)} onChange={(e) => toggleRequest(row, e.target.checked)}/>}</td>
             <td>№{row.id}</td><td>{row.baseName}</td><td>{fmt(row.volume)} м³</td>
             <td>{prettyDate(row.requestedDate)} · {row.requestedWindow}</td>
-            <td>{row.scheduledDate ? `${prettyDate(row.scheduledDate)} · ${row.scheduledWindow}` : 'Ожидает'}</td>
+            <td>{row.scheduledDate ? <>
+              {prettyDate(row.scheduledDate)} · {row.scheduledWindow}
+              {!row.runId && <div className="muted">Без рейса</div>}
+            </> : 'Ожидает'}</td>
             <td>{row.scheduledDate ? row.notified ? 'Отправлено' : 'Ожидает отправки' : '—'}</td>
             <td>{!row.scheduledDate
               ? <button className="text-link" disabled={busy} onClick={() => { setSelected(row); setError(''); setNotice('') }}><CalendarCheck size={15}/> Согласовать</button>
@@ -247,7 +251,7 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
     </Dialog>}
     {confirmTrip && <Dialog title="Согласовать рейс" close={() => { if (!busy) setConfirmTrip(undefined) }}>
       <p>Вывоз {prettyDate(confirmTrip.date)} · {confirmTrip.window} · {fmt(confirmTrip.volume)} м³</p>
-      <p className="muted">Рейс появится у перевозчика. Бот отправит дату и интервал по всем заявкам рейса.</p>
+      <p className="muted">Рейс появится у перевозчика. Бот отправит подтверждения по заявкам, для которых они ещё не отправлены.</p>
       <form className="form-grid pilot-schedule" onSubmit={approveTrip}>
         {error && <p className="warning span-2" role="alert">{error}</p>}
         <div className="form-actions span-2">

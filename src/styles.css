@@ -354,6 +354,9 @@ input[type=checkbox] { accent-color: var(--green); width: 16px; height: 16px; fl
 }
 @media (max-width: 620px) {
   .pilot-route-grid { grid-template-columns: minmax(0, 1fr); }
+  .pilot-unassigned table { min-width: 0; white-space: normal; }
+  .pilot-unassigned th, .pilot-unassigned td { padding: 8px; }
+  .pilot-unassigned td:nth-child(3) span { display: block; white-space: nowrap; }
   .heading-actions, .top-actions { gap: 6px; }
   .page-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .page-heading p { line-height: 1.45; }

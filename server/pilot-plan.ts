@@ -1,6 +1,6 @@
 import { depot, type Vehicle } from '../src/model.js'
 import { optimize } from '../src/optimizer.js'
-import { validPickupDate, type PilotPlanInput, type PilotPoint, type PilotRequest } from '../src/pilot-request.js'
+import { pilotPickupDate, pilotPickupWindow, validPickupDate, type PilotPlanInput, type PilotPoint, type PilotRequest } from '../src/pilot-request.js'
 import { objectBody } from './pilot-runtime.js'
 
 const text = (value: unknown, length: number): value is string =>
@@ -41,11 +41,11 @@ export function planPilotRequests(input: PilotPlanInput, rows: PilotRequest[]) {
   const points = new Map<string, PilotPoint>()
   const selected = input.assignments.map(({ id, point }) => {
     const row = requests.get(id)
-    if (!row || !validPickupDate(row.requestedDate)) {
+    if (!row || !validPickupDate(pilotPickupDate(row))) {
       throw new Error('Проверьте состав рейса и дату вывоза.')
     }
     points.set(point.id, point)
-    return { id: String(id), code: id, baseId: point.id, volume: row.volume, date: row.requestedDate, window: row.requestedWindow }
+    return { id: String(id), code: id, baseId: point.id, volume: row.volume, date: pilotPickupDate(row), window: pilotPickupWindow(row) }
   })
   return {
     trips: optimize(selected, [...points.values()], input.vehicle.capacity, input.vehicle.rate).trips,

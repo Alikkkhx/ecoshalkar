@@ -29,6 +29,7 @@ export const runSchema = [
   )`,
   `ALTER TABLE ecoshalkar.pilot_request ADD COLUMN IF NOT EXISTS pilot_run_id uuid REFERENCES ecoshalkar.pilot_run(id)`,
   `CREATE INDEX IF NOT EXISTS pilot_request_run ON ecoshalkar.pilot_request(pilot_run_id) WHERE pilot_run_id IS NOT NULL`,
+  `ALTER TABLE ecoshalkar.pilot_run ADD COLUMN IF NOT EXISTS deleted_at timestamptz`,
 ]
 
 export default schema
