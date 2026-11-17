@@ -4,7 +4,7 @@ import { tripShares } from './pilot'
 import RouteMap from './RouteMap'
 
 export function PilotResultJump({ target, visible }: { target: string; visible: boolean }) {
-  return <span aria-live="polite">{visible && <button className="pilot-result-jump" type="button"
+  return <span className="pilot-result-hint" aria-live="polite">{visible && <button className="button pilot-result-jump" type="button"
     aria-controls={target} onClick={() => {
       const result = document.getElementById(target)
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches

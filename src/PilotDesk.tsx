@@ -267,7 +267,7 @@ export default function PilotDesk({ bases, vehicles, pilotKey: key, setPilotKey:
           {vehicles.map((row) => <option key={row.id} value={row.id}>{row.name} · {fmt(row.capacity)} м³</option>)}
         </select></label>
         {planError && <p className="warning span-2" role="alert">{planError}</p>}
-        <div className="form-actions span-2">
+        <div className="form-actions span-2 pilot-calculate-actions">
           <button className="button primary" type="submit" disabled={busy || !vehicle}>
             <Route size={16}/> {busy ? 'Обрабатываем…' : 'Рассчитать рейс'}
           </button>

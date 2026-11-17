@@ -278,14 +278,12 @@ input[type=checkbox] { accent-color: var(--green); width: 16px; height: 16px; fl
 .pilot-planner { margin-top: 16px; }
 .pilot-result { scroll-margin-top: 16px; }
 .pilot-route-links { display: grid; justify-items: start; }
-.pilot-route-links > span:has(button) { margin-top: 4px; }
-.pilot-result-jump {
-  display: inline-flex; gap: 8px; align-items: center; min-height: 36px; padding: 4px 8px;
-  border: 1px solid #c8dfcf; border-radius: 8px; background: #e5f2e9; color: var(--green);
-  font-size: 12px; font-weight: 600;
-}
+.pilot-calculate-actions { align-items: center; }
+.pilot-result-hint { display: flex; }
+.pilot-result-hint:empty { position: absolute; }
+.pilot-route-links > .pilot-result-hint:has(button) { margin-top: 4px; }
+.pilot-result-jump { border-color: #c8dfcf; background: #e5f2e9; color: var(--green); }
 .pilot-result-jump:hover { background: #d8ebdf; }
-.pilot-result-jump svg { flex: none; }
 .pilot-planner > .form-grid, .pilot-route-content { padding: 0 20px 20px; }
 .pilot-route-content { display: grid; justify-items: start; gap: 12px; }
 .pilot-route-content .segmented { display: flex; flex-wrap: wrap; }
@@ -392,6 +390,10 @@ input[type=checkbox] { accent-color: var(--green); width: 16px; height: 16px; fl
   .landing-content { padding-left: 16px; padding-right: 16px; }
   .desktop-break { display: none; }
 }
+@media (max-width: 480px) {
+  .pilot-calculate-actions > *, .pilot-calculate-actions .pilot-result-jump { width: 100%; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
