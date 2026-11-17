@@ -98,8 +98,12 @@ export default function Logistics({ data, jury, leaveJury, saveRuns }: {
     clearResult()
   }
 
+  const juryDescription = vehicle
+    ? `${vehicle.name} · вместимость ${fmt(vehicle.capacity)} м³`
+    : 'Выберите автомобиль для расчёта'
+
   return <div className={[jury ? 'jury-layout' : '', presentation ? 'presentation' : ''].join(' ')}>
-    <PageHeading title={jury ? 'Демо для жюри' : 'Логистика'} description={jury ? 'Пять баз, один утренний интервал и автомобиль на 12 м³' : 'Соберите рейсы из заявок с одинаковой датой и интервалом'}>
+    <PageHeading title={jury ? 'Демо для жюри' : 'Логистика'} description={jury ? juryDescription : 'Соберите рейсы из заявок с одинаковой датой и интервалом'}>
       {jury && <>
         <button className="button secondary" onClick={() => setPresentation(!presentation)}><Focus size={17}/> {presentation ? 'Обычный вид' : 'Режим показа'}</button>
         <button className="button secondary" onClick={leaveJury}><ArrowLeft size={17}/> К обзору</button>
