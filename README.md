@@ -2,6 +2,8 @@
 
 Умная логистика для чистого туризма. Демонстрационный прототип B2B-платформы для конкурса **IDEA BATTLE — DIGITAL AIMAQ** в Айыртауском районе Северо-Казахстанской области.
 
+[Открыть EcoShalkar](https://ecoshalkar.vercel.app) · [Демо для жюри](https://ecoshalkar.vercel.app/jury)
+
 ## Проблема
 
 В сентябре 2026 года Казинформ со ссылкой на региональную палату предпринимателей сообщил о 48 базах Имантау-Шалкарской курортной зоны, которые возят отходы примерно за 90 км. Координация заявок и сокращение пробега при совместных рейсах — гипотезы для пилота. [Сообщение Казинформа от 3 сентября 2026 года](https://www.inform.kz/ru/chto-meshaet-razvitiyu-turizma-vsko-8e7ad18c)
@@ -17,7 +19,7 @@
 
 ## Стек и локальный запуск
 
-React, TypeScript, Vite, Tailwind CSS, Lucide, Recharts, Leaflet и Vitest. Данные хранятся в localStorage этого браузера. Node.js 22.12+ из ветки 22.x или Node.js 24+.
+React, TypeScript, Vite, Tailwind CSS, Lucide, Recharts, Leaflet и Vitest. Данные хранятся в localStorage этого браузера. Используйте Node.js 24.x или Node.js 22.12+ из ветки 22.x.
 
 ```sh
 npm install
